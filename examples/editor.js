@@ -27,7 +27,7 @@
       /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")/, // 3 text
       /\b(\d+(?:\.\d+)?)\b/, // 4 number
       /\b(const|let|function|return|if|else|for|of|new|true|false|null|undefined)\b/, // 5 keyword
-      /(?<!\.)\b((?:remember|when|showEach|show|markEach|pages|use|increase|decrease|set|add|remove|empty|change|the|theField|countOf|total|mark|choose|every|after|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm|each)\b/, // 6 a Plain word
+      /(?<!\.)\b((?:remember|when|showEach|show|markEach|fillEach|pages|use|increase|decrease|set|add|remove|empty|change|the|theField|countOf|total|mark|choose|every|after|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm|each)\b/, // 6 a Plain word
       /(?<=\.)([A-Za-z_]\w*)/, // 7 a word after a dot
       /(=>)/, // 8 arrow
     ]
@@ -186,6 +186,7 @@
     ['scoreboard', 'Scoreboard', 'Two lists share one template, and each row has its own number.'],
     ['cards', 'Cards', 'One card, used as a tag in the HTML and as a row in a list.'],
     ['profile', 'Profile', 'One card that fills itself with one item from a server.'],
+    ['weather', 'Weather', 'A list of cities in the code, with live weather for each one.'],
     ['pages', 'Pages', 'Three pages in one file, with links and the back button.'],
   ]
 

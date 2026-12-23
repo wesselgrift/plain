@@ -138,6 +138,7 @@ Each page shows the code next to the result. You can change the code on the page
 | [Scoreboard](examples/scoreboard.html) | Two lists share one template, and each row has its own number. |
 | [Cards](examples/cards.html) | One card, used as a tag in the HTML and as a row in a list. |
 | [Profile](examples/profile.html) | One card that fills itself with one item from a server. |
+| [Weather](examples/weather.html) | A list of cities in the code, with live weather for each one. |
 | [Pages](examples/pages.html) | Three pages in one file, with links and the back button. |
 
 ## All the words
@@ -154,6 +155,7 @@ The same list is in [docs.html](docs.html), as a page with a table of contents.
 | `remember('products').asListOf('name', 'price')` | Remembers a list of items with named parts. Add each item with `.with(...)`. |
 | `remember('todos').asList().forever()` | Add `.forever()` to keep the value after the page reloads. |
 | `remember('books').from('books.json')` | Remembers a list that Plain loads from a web address. |
+| `remember('weather').from(address).take('current')` | Takes one named part out of the answer of the server. |
 | `remember('todos').from('/api/todos').andSaveChanges()` | Loads the list, and sends it back to that address after each change. |
 | `remember('left').as(countOf('todos'))` | Gives a name to a value that follows other values. |
 | `the('count')` | Stands for the value, in a place where you could also write text. |
@@ -264,6 +266,7 @@ show('Hello ', the('name')).in('greeting')
 | `showEach('todos').reversed().in('todo-list')` | Shows the last item first. Add it after `sortedBy` to sort from high to low. |
 | `showEach('home').as('player').in('home-list')` | Uses the `<template>` with the id `player`. So more lists can share one template. |
 | `use('product-card')` | Fills each `<product-card name="Coffee">` tag on the page from the `<template>` with that id. A tag such as `<product-card from="product">` follows the remembered item with that name. |
+| `fillEach('cities').from('weather.json?city={city}')` | Loads data for each item of a list, and adds it to the item. `{city}` stands for that part of the item. `.take('current')` works after it. |
 | `mark('room').as('dark').onlyIf('light').is('off')` | Gives the element the class `dark` only when the test is true. |
 | `markEach('todos').as('finished').where('done').is(true)` | Gives each row the class `finished` while its item passes the test. |
 | `pages('home', 'menu', 'contact')` | Shows one of these parts at a time. Links such as `<a href="#menu">` and the back button work. `set('page').to('menu')` opens a part. |
@@ -378,7 +381,7 @@ show('warning').onlyIf(() => the('count').value > 10 && the('name').value === ''
 - `showEach` takes a function that returns a list, for example a filtered list.
 - `showEach('todos').as((todo) => ({ '.task': todo.title })).in('todo-list')` says yourself which text goes where. If `as` returns text, that text fills the row.
 - A CSS selector such as `'#menu li'` works as a name.
-- Plain adds 28 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
+- Plain adds 29 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
 - Change a value with Plain's words. If you change `.value` yourself, for example with `the('todos').value.push(...)`, the page does not update.
 
 ## Work on Plain itself

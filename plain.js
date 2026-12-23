@@ -389,6 +389,123 @@
     return result
   }
 
+  // Loads JSON from a web address. Gives null when that fails.
+  function loadJson(address) {
+    return new Promise((resolve) => resolve(fetch(address)))
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then(
+        (data) => ({ data }),
+        () => null
+      )
+  }
+
+  function needsPartName(part) {
+    if (typeof part === 'string' && part !== '') return part
+    throw problem(
+      `"take" needs the name of a part of the answer, like .take("results"), but I got ${describeType(part)}.`
+    )
+  }
+
+  // The part of an answer that `take` names. For a list: that part of each item.
+  function takeFrom(data, part, address) {
+    if (part === null) return data
+    const take = (item) => {
+      if (!isText(item) && part in item) return item[part]
+      const names = isText(item) ? [] : Object.keys(item)
+      throw problem(`The answer from "${address}" has no part "${part}".` + didYouMean(part, names))
+    }
+    return Array.isArray(data) ? data.map(take) : take(data)
+  }
+
+  // Loads data for each item of a list, and adds it to the item as named parts.
+  // {latitude} in the address stands for that part of the item.
+  function fillEach(name) {
+    const list = the(name)
+    const code = `fillEach(${codeOf(name)})`
+    const done = begin(code, '.from(...)')
+    return {
+      from(address) {
+        done()
+        if (typeof address !== 'string' || address === '') {
+          throw problem(
+            `"from" needs a web address, like fillEach("cities").from("weather.json?city={city}"), but I got ${describeType(address)}.`
+          )
+        }
+        const sentence = addSentence(`Fill each item of ${sayValue(list)} from ${quote(address)}.`)
+        const line = currentLine
+        let partToTake = null
+        // The items that have their data, or wait for it. An item that `change`
+        // made counts as the item that it replaced.
+        const started = new WeakSet()
+        const comesFrom = (item, original) => {
+          for (let current = item; current; current = previousVersions.get(current)) {
+            if (current === original) return true
+          }
+          return false
+        }
+        const showProblem = (error) => {
+          if (!error.fromPlain) throw error
+          console.error(error)
+          showOnPage(error.message, error.subject, error.line || line)
+        }
+
+        const fill = (item) => {
+          const itemAddress = address.replace(/\{([^{}]+)\}/g, (whole, part) => {
+            if (item[part] === undefined) {
+              throw problem(
+                `The address has {${part}}, but an item of "${name}" has no part "${part}".` +
+                  didYouMean(part, Object.keys(item))
+              )
+            }
+            return encodeURIComponent(item[part])
+          })
+          loadJson(itemAddress).then((loaded) => {
+            try {
+              if (!loaded) {
+                return inLine(line, () =>
+                  warn(`I can't load data for "${name}" from "${itemAddress}".`, `fill ${name}`)
+                )
+              }
+              const data = inLine(line, () => takeFrom(loaded.data, partToTake, itemAddress))
+              if (isText(data) || Array.isArray(data)) {
+                throw problem(
+                  `The answer from "${itemAddress}" must be one item with named parts, but it is ${describeType(data)}.`
+                )
+              }
+              // The item may have changed in the meantime, or it may be gone.
+              const now = list.value.find((current) => comesFrom(current, item))
+              if (now) list.change(now, data)
+            } catch (error) {
+              showProblem(error)
+            }
+          })
+        }
+
+        keepUpToDate(() => {
+          const items = list.value
+          if (!Array.isArray(items)) {
+            throw problem(`"fillEach" needs a list, but "${name}" is ${describeType(items)}.`)
+          }
+          for (const item of items) {
+            if (isText(item)) {
+              throw problem(`"fillEach" needs items with named parts, but "${name}" holds ${describeType(item)}.`)
+            }
+            if (started.has(item)) continue
+            const isNew = !started.has(previousVersions.get(item))
+            started.add(item)
+            if (isNew) fill(item)
+          }
+        })
+        return {
+          take(part) {
+            partToTake = needsPartName(part)
+            sentence.text += ` Take the part ${quote(part)}.`
+          },
+        }
+      },
+    }
+  }
+
   function remember(name) {
     if (typeof name !== 'string') {
       throw problem(
@@ -472,6 +589,8 @@
         statuses.set(remembered, status)
         const sentence = addSentence(`Remember ${name}. Load it from ${quote(address)}.`)
         let savesChanges = false
+        let partToTake = null
+        const takePart = (data) => takeFrom(data, partToTake, address)
 
         // Sends the whole value to the address after each change.
         const startSaving = () => {
@@ -512,21 +631,17 @@
               : 'Check the address and your internet connection.'
           inLine(line, () => warn(`I can't load "${name}" from "${address}". ${reason}`))
         }
-        new Promise((resolve) => resolve(fetch(address)))
-          .then((response) => (response.ok ? response.json() : Promise.reject()))
-          .then(
-            (data) => ({ data }),
-            () => null
-          )
-          .then((loaded) => {
+        loadJson(address).then((loaded) => {
             if (!loaded) return fail()
             try {
+              const data = inLine(line, () => takePart(loaded.data))
               status.set('ready')
-              remembered.set(loaded.data)
+              remembered.set(data)
               if (savesChanges) startSaving()
             } catch (error) {
               // Nothing catches a problem in this step, so show it here.
               if (!error.fromPlain) throw error
+              status.set('failed')
               console.error(error)
               showOnPage(error.message, error.subject, error.line)
             }
@@ -535,6 +650,11 @@
           andSaveChanges() {
             savesChanges = true
             sentence.text += ' Save each change there.'
+          },
+          // Many servers wrap the data: { "current": { ... } }. This takes it out.
+          take(part) {
+            partToTake = needsPartName(part)
+            sentence.text += ` Take the part ${quote(part)}.`
           },
         }
       },
@@ -1798,28 +1918,31 @@
         if (!tag.style.display) tag.style.display = 'contents'
         tag.append(element)
 
+        // Each value on the tag becomes a named part of the item.
+        const typed = {}
+        for (const { name: part, value } of tag.attributes) {
+          if (!ownAttributes.includes(part)) typed[part] = fromText(value)
+        }
         // <product-card from="product"> follows the remembered item with that name.
+        // The values that are typed on the tag stay, next to the parts of that item.
         const source = tag.getAttribute('from')
         if (source !== null) {
           const remembered = the(source)
+          delete typed.from
           keepUpToDate(() => {
-            const item = remembered.value
+            const loaded = remembered.value
             // Until the item is there, for example while it loads, the card stays hidden.
-            const isItem = !isText(item) && !Array.isArray(item)
+            const isItem = !isText(loaded) && !Array.isArray(loaded)
             element.style.display = isItem ? '' : 'none'
             if (!isItem) return
+            const item = { ...typed, ...loaded }
             fillRow(list, element, item)
             rowItems.set(tag, item)
           })
           continue
         }
-        // Each value on the tag becomes a named part of the item.
-        const item = {}
-        for (const { name: part, value } of tag.attributes) {
-          if (!ownAttributes.includes(part)) item[part] = fromText(value)
-        }
-        if (Object.keys(item).length > 0) fillRow(list, element, item)
-        rowItems.set(tag, item)
+        if (Object.keys(typed).length > 0) fillRow(list, element, typed)
+        rowItems.set(tag, typed)
       }
     })
   }
@@ -1840,6 +1963,7 @@
     showEach,
     mark,
     markEach,
+    fillEach,
     pages,
     use,
     increase,

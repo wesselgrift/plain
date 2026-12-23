@@ -73,6 +73,7 @@
   .with('Cake', 4)</pre><p>Remembers a list of items with named parts. Each <code>.with(...)</code> adds one item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').asList().forever()</pre><p><code>.forever()</code> keeps the value after the page reloads. It also works after <code>startsAs</code> and <code>asListOf</code>. The value stays in this browser only.</p></div>
 <div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list, or one item, that Plain loads from a web address.</p></div>
+<div class="entry"><pre data-code="plain">remember('weather').from(address).take('current')</pre><p>Takes one named part out of the answer. Use it when the server wraps the data, as in <code>{ "current": { ... } }</code>. For a list, it takes that part of each item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON.</p></div>
 <div class="entry"><pre data-code="plain">remember('left').as(countOf('todos').where('done').is(false))</pre><p>Gives a name to a value that follows other values. It stays up to date. You cannot set it yourself.</p></div>
 </div>
@@ -234,6 +235,14 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 use('profile-card')</pre>
 <pre data-code="html">&lt;profile-card from="user">&lt;/profile-card></pre>
 <p>The file holds one item, such as <code>{ "name": "Ann", "role": "Designer" }</code>.</p>
+<p>A tag can have typed values next to <code>from</code>, such as <code>&lt;weather-card city="Tokyo" from="tokyo"></code>. The card then shows both.</p>
+<h3>Data per item</h3>
+<p>A list in the code can load more data for each of its items. Each answer becomes named parts of that item.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">fillEach('cities').from('weather.json?city={city}')</pre><p>Loads data for each item of the list. <code>{city}</code> in the address stands for the part <code>city</code> of that item.</p></div>
+<div class="entry"><pre data-code="plain">fillEach('cities').from(address).take('current')</pre><p>Takes one named part out of each answer.</p></div>
+</div>
+<ul><li>An item that you add later gets its data too.</li><li>Each item loads once.</li><li>The answer must be one item with named parts.</li></ul>
 <h3>Values per row</h3>
 <p>Each item keeps its own parts. So each row can have its own number, and its own look.</p>
 <pre data-code="plain">when('Goal').isClicked(change('goals').of(theItem).by(1))
@@ -310,7 +319,7 @@ showEach('todos').as((todo) =&gt; todo.task.toUpperCase()).in('todo-list')</pre>
 <div class="entry"><pre data-code="plain">the('todos').add(item)</pre><p>Adds an item. <code>.remove(item)</code> removes it.</p></div>
 <div class="entry"><pre data-code="plain">the('todos').change(item, { done: true })</pre><p>Replaces the item with a copy that has these changes. Its row stays on the page.</p></div>
 <div class="entry"><pre data-code="plain">showEach('todos').as(describe).in('list')</pre><p><code>describe</code> gets an item. It returns a text, or an object from CSS selector to text.</p></div>
-<div class="entry"><pre data-code="plain">const plain = Plain.withoutGlobalNames()</pre><p>Plain adds 28 global names, such as <code>set</code>, <code>add</code> and <code>show</code>. This call gives them back. Then you write <code>plain.set(...)</code>.</p></div>
+<div class="entry"><pre data-code="plain">const plain = Plain.withoutGlobalNames()</pre><p>Plain adds 29 global names, such as <code>set</code>, <code>add</code> and <code>show</code>. This call gives them back. Then you write <code>plain.set(...)</code>.</p></div>
 </div>
 <ul><li>A function action gets the item of the row. After <code>isTyped</code> it gets the text first, after <code>isChanged</code> the choice, after <code>isSubmitted</code> the form.</li><li>Plain is one classic script without dependencies. It needs no build step.</li><li>Lists are replaced, never changed in place. Plain matches rows by item, so focus and typed text survive an update.</li></ul>
       </section>

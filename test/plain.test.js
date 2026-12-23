@@ -747,7 +747,10 @@ for (const file of fs.readdirSync(demoFolder).filter((name) => name.endsWith('.h
     // An example that loads data gets it from the demo folder.
     window.fetch = async (address) => ({
       ok: true,
-      json: async () => JSON.parse(fs.readFileSync(path.join(demoFolder, address), 'utf8')),
+      json: async () =>
+        address.startsWith('https://api.open-meteo.com/')
+          ? { current: { temperature_2m: 10.7, wind_speed_10m: 28.1 } }
+          : JSON.parse(fs.readFileSync(path.join(demoFolder, address), 'utf8')),
     })
     run(window, example.querySelector('#plain-code').value)
     await later(window, 5) // Plain warns about unfinished lines a moment later
@@ -1764,4 +1767,94 @@ test('a tag with from needs a name that Plain remembers', () => {
   const window = page('<template id="user-card"><b class="name"></b></template><user-card from="usr"></user-card>')
   window.remember('user').startsAs('')
   assert.throws(() => window.use('user-card'), /I don't remember "usr"\. Did you mean "user"/)
+})
+
+test('take reads a part of the answer, and a tag keeps its typed values', async () => {
+  const window = page(`
+    <template id="weather-card"><div class="card"><b class="city"></b> <i class="temp"></i></div></template>
+    <weather-card city="Tokyo" from="tokyo"></weather-card>
+    <ul id="list"></ul>
+    <p id="bad">bad</p>
+  `)
+  const messages = warnings(window)
+  const answers = {
+    '/tokyo': { current: { temp: 21 }, units: {} },
+    '/all': [{ current: { temp: 1 } }, { current: { temp: 2 } }],
+    '/wrong': { curent: { temp: 3 } },
+  }
+  window.fetch = async (address) => ({ ok: true, json: async () => answers[address] })
+  run(window, `
+    remember('tokyo').from('/tokyo').take('current')
+    remember('all').from('/all').take('current')
+    remember('wrong').from('/wrong').take('current')
+    use('weather-card')
+    show('bad').onlyIf('wrong').hasFailed()
+  `)
+  await later(window, 5)
+  assert.equal(text(window, '.card'), 'Tokyo 21')
+  assert.deepEqual([...window.the('all').value].map((item) => item.temp), [1, 2])
+  assert.equal(isShown(window, '#bad'), true)
+  assert.match(problemBoxText(window), /The answer from "\/wrong" has no part "current"\. Did you mean "curent"\?/)
+  assert.equal(window.Plain.explain()[0], 'Remember tokyo. Load it from "/tokyo". Take the part "current".')
+  assert.throws(() => window.remember('x').from('/tokyo').take(5), /"take" needs the name of a part/)
+  assert.deepEqual(messages, [])
+})
+
+// ---- fillEach ----
+
+test('fillEach loads data for each item of a list, also for an item that comes later', async () => {
+  const window = page(`
+    <template id="card"><li><b class="city"></b> <i class="temp"></i><button>Star</button></li></template>
+    <ul id="list"></ul>
+  `)
+  const messages = warnings(window)
+  const asked = []
+  window.fetch = async (address) => {
+    asked.push(address)
+    const place = new URL(address, 'http://localhost/').searchParams.get('at')
+    return { ok: place !== '9,9', json: async () => ({ current: { temp: Number(place.split(',')[0]) * 10 } }) }
+  }
+  run(window, `
+    remember('cities').asListOf('city', 'lat', 'lon').with('A & B', 1, 2).with('Tokyo', 3, 4)
+    fillEach('cities').from('/weather?at={lat},{lon}').take('current')
+    showEach('cities').as('card').in('list')
+    when('Star').isClicked(change('star').of(theItem).to(true))
+  `)
+  const rows = [...window.document.querySelectorAll('li')]
+  assert.deepEqual(texts(window, '.temp'), ['', ''])
+  // A change before the answer arrives does not lose the answer.
+  rows[0].querySelector('button').click()
+  await later(window, 5)
+  assert.deepEqual(asked, ['/weather?at=1%2C2'.replace('%2C', ','), '/weather?at=3,4'])
+  assert.deepEqual(texts(window, '.temp'), ['10', '30'])
+  assert.equal(window.the('cities').value[0].star, true)
+  assert.deepEqual([...window.document.querySelectorAll('li')], rows, 'the rows stay')
+
+  window.the('cities').add({ city: 'Lima', lat: 5, lon: 6 })
+  await later(window, 5)
+  assert.deepEqual(texts(window, '.temp'), ['10', '30', '50'])
+  assert.equal(asked.length, 3, 'each item loads once')
+
+  // An item whose data does not load keeps its own parts.
+  window.the('cities').add({ city: 'Nowhere', lat: 9, lon: 9 })
+  await later(window, 5)
+  assert.match(messages[0], /I can't load data for "cities" from "\/weather\?at=9,9"/)
+  assert.equal(
+    window.Plain.explain()[1],
+    'Fill each item of cities from "/weather?at={lat},{lon}". Take the part "current".'
+  )
+})
+
+test('fillEach throws plain errors', async () => {
+  const window = page('')
+  window.fetch = async () => ({ ok: true, json: async () => ({}) })
+  run(window, `
+    remember('cities').asListOf('city').with('Tokyo')
+    remember('words').asList('a')
+    remember('count').startsAs(0)
+  `)
+  assert.throws(() => window.fillEach('cities').from('/w?lat={lat}'), /has \{lat\}, but an item of "cities" has no part "lat"/)
+  assert.throws(() => window.fillEach('words').from('/w'), /needs items with named parts/)
+  assert.throws(() => window.fillEach('count').from('/w'), /"fillEach" needs a list/)
+  assert.throws(() => window.fillEach('cities').from(5), /"from" needs a web address/)
 })

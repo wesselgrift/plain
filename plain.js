@@ -273,8 +273,17 @@
   // How each value, action or event word looks in code.
   const codes = new WeakMap()
 
-  // Cuts long tails such as 0.30000000000000004.
-  const tidy = (number) => Math.round(number * 100) / 100
+  // Cuts long tails such as 0.30000000000000004 and 3.3333333333333335.
+  // A number of 1 or more keeps 2 decimals. A smaller one keeps 2 digits, so 0.004 stays 0.004.
+  const tidy = (number) =>
+    Math.abs(number) >= 1 || !Number.isFinite(number)
+      ? Math.round(number * 100) / 100
+      : Number(number.toPrecision(2))
+
+  // The result of a sum before it was tidied. The next step of a sum uses this,
+  // so 10 divided by 3, times 3, is 10 and not 9.99.
+  const exactReaders = new WeakMap()
+  const exactOf = (value) => (exactReaders.has(value) ? exactReaders.get(value)() : readPart(value))
 
   function toNumber(value, word, what) {
     if (typeof value === 'number') return value
@@ -286,18 +295,20 @@
 
   // Adds the math words to a value. Each gives a new value that stays up to date.
   function addMath(value) {
-    const math = (word, calculate) => (other) =>
-      workedOut(
-        () =>
-          tidy(
-            calculate(
-              toNumber(value.value, word, sayValue(value)),
-              toNumber(readPart(other), word, sayValue(other))
-            )
-          ),
+    const math = (word, calculate) => (other) => {
+      const exact = () =>
+        calculate(
+          toNumber(exactOf(value), word, sayValue(value)),
+          toNumber(exactOf(other), word, sayValue(other))
+        )
+      const result = workedOut(
+        () => tidy(exact()),
         `${sayValue(value)} ${word === 'dividedBy' ? 'divided by' : word} ${sayValue(other)}`,
         `${codeOf(value)}.${word}(${codeOf(other)})`
       )
+      exactReaders.set(result, exact)
+      return result
+    }
     value.plus = math('plus', (a, b) => a + b)
     value.minus = math('minus', (a, b) => a - b)
     value.times = math('times', (a, b) => a * b)
@@ -569,6 +580,7 @@
           )
         }
         const result = workedOut(() => readPart(value), name, `the(${quote(name)})`)
+        exactReaders.set(result, () => exactOf(value))
         for (const word of ['set', 'increase', 'decrease', 'add', 'remove', 'change']) {
           result[word] = () => {
             throw problem(`I can't change "${name}", because it follows other values.`)
@@ -816,8 +828,8 @@
     return {
       is: test('is', 'is', (a, b) => a === b),
       isNot: test('isNot', 'is not', (a, b) => a !== b),
-      isMoreThan: test('isMoreThan', 'is more than', (a, b) => a > b),
-      isLessThan: test('isLessThan', 'is less than', (a, b) => a < b),
+      isMoreThan: test('isMoreThan', 'is more than', (a, b) => isMore(a, b)),
+      isLessThan: test('isLessThan', 'is less than', (a, b) => isLess(a, b)),
     }
   }
 
@@ -855,7 +867,7 @@
       of(name) {
         done()
         const remembered = the(name)
-        return workedOut(() => {
+        const exact = () => {
           const items = remembered.value
           if (!Array.isArray(items)) {
             throw problem(
@@ -872,8 +884,15 @@
             }
             sum += number
           }
-          return tidy(sum)
-        }, `the total ${part} of ${sayValue(remembered)}`, `total(${codeOf(part)}).of(${codeOf(name)})`)
+          return sum
+        }
+        const result = workedOut(
+          () => tidy(exact()),
+          `the total ${part} of ${sayValue(remembered)}`,
+          `total(${codeOf(part)}).of(${codeOf(name)})`
+        )
+        exactReaders.set(result, exact)
+        return result
       },
     }
   }
@@ -1200,6 +1219,32 @@
   const isButton = (element) =>
     element.matches('button, a, input[type=submit], input[type=button]')
 
+  // A number field and a slider give a number. Other fields give text,
+  // so a postal code such as "007" stays as it was typed.
+  const isNumberField = (field) => field.type === 'number' || field.type === 'range'
+  const valueOfField = (field) =>
+    isNumberField(field) && field.value !== '' ? Number(field.value) : field.value
+
+  // The text that stands in the button itself, without the text of an icon or a badge in it.
+  function ownText(element) {
+    return [...element.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  // The elements whose text Plain wrote, such as a row of a list. That text can come
+  // from a visitor, so it is never the name of the element.
+  const writtenByPlain = new WeakSet()
+
+  // True when this text is the name of the element.
+  function hasName(element, name) {
+    if (writtenByPlain.has(element)) return false
+    return textOf(element) === name || (isButton(element) && ownText(element) === name)
+  }
+
   function textOf(element) {
     if (element.matches('input[type=submit], input[type=button]')) return element.value
     return element.textContent.trim()
@@ -1217,7 +1262,7 @@
     const all = [...root.querySelectorAll('*')]
     const hasText = (element) =>
       !element.matches('script, style, template') &&
-      textOf(element) === name &&
+      hasName(element, name) &&
       ![...element.children].some((child) => textOf(child) === name)
     const ways = [
       (element) => element.id === name,
@@ -1239,7 +1284,7 @@
   function findNamed(target, name) {
     for (let element = target; element && element.matches; element = element.parentElement) {
       if (element.id === name || element.classList.contains(name)) return element
-      if (isButton(element) && textOf(element) === name) return element
+      if (isButton(element) && hasName(element, name)) return element
       try {
         if (element.matches(name)) return element
       } catch {
@@ -1259,7 +1304,7 @@
       for (const element of root.querySelectorAll('*')) {
         if (element.id) names.push(element.id, `#${element.id}`)
         for (const className of element.classList) names.push(className, `.${className}`)
-        if (isButton(element) && textOf(element)) names.push(textOf(element))
+        if (isButton(element) && textOf(element)) names.push(textOf(element), ownText(element))
       }
     }
     return `I can't find "${name}" ${place}.` + didYouMean(name, names)
@@ -1305,6 +1350,7 @@
   }
 
   function setText(element, text) {
+    writtenByPlain.add(element)
     text = String(text)
     if (element.textContent !== text) element.textContent = text
   }
@@ -1327,6 +1373,13 @@
     if (rememberedValues.has(part)) return part.value
     return part
   }
+
+  // "More than" and "less than" go by size when both sides are numbers,
+  // also when someone typed them. So 10 is more than 9.
+  const isNumberLike = (value) =>
+    typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+  const isMore = (a, b) => (isNumberLike(a) && isNumberLike(b) ? Number(a) > Number(b) : a > b)
+  const isLess = (a, b) => (isNumberLike(a) && isNumberLike(b) ? Number(a) < Number(b) : a < b)
 
   // Calls `apply` with true or false, now and each time the answer changes.
   // `say` gets the test in words, to finish the sentence of the line. It runs
@@ -1371,9 +1424,9 @@
         is: (value) => word(() => remembered.value === readPart(value), `is ${sayValue(value)}`),
         isNot: (value) => word(() => remembered.value !== readPart(value), `is not ${sayValue(value)}`),
         isMoreThan: (value) =>
-          word(() => remembered.value > readPart(value), `is more than ${sayValue(value)}`),
+          word(() => isMore(remembered.value, readPart(value)), `is more than ${sayValue(value)}`),
         isLessThan: (value) =>
-          word(() => remembered.value < readPart(value), `is less than ${sayValue(value)}`),
+          word(() => isLess(remembered.value, readPart(value)), `is less than ${sayValue(value)}`),
         isEmpty: () => word(() => sizeOf(remembered.value, 'isEmpty') === 0, 'is empty'),
         isNotEmpty: () => word(() => sizeOf(remembered.value, 'isNotEmpty') > 0, 'is not empty'),
         // For a value that comes from a web address.
@@ -1587,12 +1640,12 @@
         fromOutside
       ),
       isTyped: on('isTyped', 'input', `When someone types in ${quote(name)}`, (details, field) => {
-        details.text = field.value
+        details.text = valueOfField(field)
         return [details.text]
       }),
       // For a checkbox the choice is true or false. For other fields it is the chosen text.
       isChanged: on('isChanged', 'change', `When ${quote(name)} is changed`, (details, field) => {
-        details.choice = field.type === 'checkbox' ? field.checked : field.value
+        details.choice = field.type === 'checkbox' ? field.checked : valueOfField(field)
         return [details.choice]
       }),
       isSubmitted(...actions) {
@@ -1607,6 +1660,11 @@
           // While the test is false, the form keeps what someone typed.
           if (!test.isOn()) return
           details.form = Object.fromEntries(new FormData(form))
+          for (const field of form.elements) {
+            if (field.name in details.form && isNumberField(field)) {
+              details.form[field.name] = valueOfField(field)
+            }
+          }
           runActions(actions, details, [details.form, details.item])
           form.reset()
         })

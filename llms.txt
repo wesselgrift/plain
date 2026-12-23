@@ -10,7 +10,7 @@ This file is for AI models that write Plain code. It lists every word of Plain. 
 2. Do not write variables, `if`, `else`, loops, functions, `document.querySelector` or `addEventListener`. Plain has a word for each of these.
 3. Put `<script src="plain.js"></script>` at the end of the `<body>`. Put the Plain lines in a second `<script>` after it.
 4. Write each `remember` line before the lines that use its name.
-5. Name a button by the text on it: `'Add one'`. Name any other element by its `id`: `'total'` is `<p id="total">`. A `class` also works, and then the name stands for every element with that class.
+5. Name a button by the text on it: `'Add one'`. An icon in the button does not change the name. Name any other element by its `id`: `'total'` is `<p id="total">`. A `class` also works, and then the name stands for every element with that class.
 6. Name a remembered value with a short word in quotes: `'count'`. Use the same name in every other line.
 7. Write `the('count')` where the value must appear in a text or a sum. Write only `'count'` after `set`, `increase`, `onlyIf` and the other words that take a name.
 8. Plain has no "else". For the other case, write a second line with the opposite test.
@@ -70,6 +70,8 @@ the('tickets').times(12)                     // math: .plus() .minus() .times() 
 the('bill').dividedBy(the('people'))
 ```
 
+- A result of math has 2 decimals at most: 10 divided by 3 is 3.33. A result below 1 keeps 2 digits. The next step of a sum uses the exact number.
+
 ## When
 
 ```js
@@ -114,7 +116,7 @@ Words for details of what happened:
 ```js
 theForm            // all the fields of the form that was sent, as one item. Each field name is a part name.
 theField('task')   // the text of one field of that form
-theText            // the text that was typed
+theText            // the text that was typed. A field with type="number" gives a number.
 theChoice          // what was picked. For a checkbox: true or false.
 theItem            // the item of the row, or of the card, that was clicked or typed in
 each               // only in remove(each).from(...).where(...)
@@ -144,6 +146,8 @@ After `onlyIf('name')`:
 ```
 
 - `.is(...)` also takes a text, `true`, `false`, or a value such as `the('max')`.
+- For a number that a visitor types, use `<input type="number">`. A normal field gives text, and the text "5" is not the number 5 for `.is(5)` and `increase`.
+- `.isMoreThan(...)` and `.isLessThan(...)` go by size when both sides are numbers, also typed ones.
 - Join tests with `.and('agree').is(true)` or `.or('name').is('Ann')`. Use only `and` or only `or` in one line.
 - After `where('part')` only `.is`, `.isNot`, `.isMoreThan` and `.isLessThan` work.
 

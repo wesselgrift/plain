@@ -1990,3 +1990,148 @@ test('fromSheet says what to do when the sheet does not load', async () => {
   assert.throws(() => window.remember('b').fromSheet(5), /"fromSheet" needs the link of a Google Sheet/)
   assert.throws(() => window.remember('c').fromSheet(`${sheet}e/2PACX-1v/pubhtml`), /"Publish to the web" link/)
 })
+
+// ---- Bugs that another reader found ----
+
+test('a number field gives a number, also in a form', () => {
+  const window = page(`
+    <input id="age" type="number"><input id="zip">
+    <select id="size"><option>1</option><option>2</option></select>
+    <input id="volume" type="range" min="0" max="10">
+    <form id="f"><input name="amount" type="number"><input name="note"><input name="empty" type="number"><button>Go</button></form>
+    <p id="five">five</p><p id="sum"></p>
+  `)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('age').startsAs(0)
+    remember('zip').startsAs('')
+    remember('volume').startsAs(0)
+    remember('orders').asList()
+    when('age').isTyped(set('age').to(theText))
+    when('zip').isTyped(set('zip').to(theText))
+    when('volume').isChanged(set('volume').to(theChoice))
+    when('f').isSubmitted(add(theForm).to('orders'))
+    show('five').onlyIf('age').is(5)
+    show(total('amount').of('orders')).in('sum')
+  `)
+  type(window, '#age', '5')
+  assert.equal(window.the('age').value, 5)
+  assert.equal(isShown(window, '#five'), true)
+  window.the('age').increase()
+  assert.equal(window.the('age').value, 6)
+
+  // A normal field keeps its text. "007" must not become 7.
+  type(window, '#zip', '007')
+  assert.equal(window.the('zip').value, '007')
+
+  change(window, '#volume', (field) => (field.value = '7'))
+  assert.equal(window.the('volume').value, 7)
+
+  window.document.querySelector('[name=amount]').value = '12'
+  window.document.querySelector('[name=note]').value = '34'
+  submit(window, '#f')
+  assert.deepEqual({ ...window.the('orders').value[0] }, { amount: 12, note: '34', empty: '' })
+  assert.deepEqual(errors, [])
+})
+
+test('more than and less than compare typed numbers by size', () => {
+  const window = page(`
+    <input id="a"><input id="b"><p id="more">more</p><p id="less">less</p>
+    <ul id="list"></ul>
+  `)
+  run(window, `
+    remember('a').startsAs('')
+    remember('b').startsAs('')
+    remember('items').asListOf('n').with('10').with('9').with('100')
+    when('a').isTyped(set('a').to(theText))
+    when('b').isTyped(set('b').to(theText))
+    show('more').onlyIf('a').isMoreThan(the('b'))
+    show('less').onlyIf('a').isLessThan(the('b'))
+  `)
+  type(window, '#a', '10')
+  type(window, '#b', '9')
+  assert.equal(isShown(window, '#more'), true)
+  assert.equal(isShown(window, '#less'), false)
+  assert.equal(window.countOf('items').where('n').isMoreThan(9).value, 2)
+  // Two texts that are not numbers still go by the alphabet.
+  type(window, '#a', 'pear')
+  type(window, '#b', 'apple')
+  assert.equal(isShown(window, '#more'), true)
+})
+
+test('math keeps the exact number between steps', () => {
+  const window = page('<p id="a"></p><p id="a2"></p><p id="b"></p><p id="c"></p><p id="d"></p><p id="e"></p>')
+  run(window, `
+    remember('ten').startsAs(10)
+    remember('small').startsAs(0.004)
+    remember('prices').asListOf('price').with(0.1).with(0.2)
+    remember('third').as(the('ten').dividedBy(3))
+    show(the('ten').dividedBy(3).times(3)).in('a')
+    show(the('small').times(1)).in('b')
+    show(the('ten').dividedBy(3)).in('c')
+    show(total('price').of('prices')).in('d')
+    show(the('third').times(3)).in('e')
+    remember('thirds').asListOf('part').with(3.333).with(3.333)
+    show(total('part').of('thirds').times(3)).in('a2')
+  `)
+  assert.equal(text(window, '#a2'), '20', 'a total also keeps its exact number')
+  assert.equal(text(window, '#a'), '10')
+  assert.equal(text(window, '#b'), '0.004')
+  assert.equal(text(window, '#c'), '3.33', 'a shown result still has 2 decimals')
+  assert.equal(text(window, '#d'), '0.3')
+  assert.equal(text(window, '#e'), '10')
+})
+
+test('text that Plain wrote on the page is not the name of an element', () => {
+  const window = page(`
+    <form id="f"><input name="task"><button>Add</button></form>
+    <ul id="plain-list"></ul>
+    <ul id="rich-list"><template><li><span class="task"></span> <button class="task"></button></li></template></ul>
+    <p id="empty">Nothing to do.</p>
+    <p id="clicks"></p>
+  `)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('texts').asList()
+    remember('todos').asList()
+    remember('clicks').startsAs(0)
+    when('f').isSubmitted(add(theField('task')).to('texts'), add(theForm).to('todos'))
+    when('Nothing to do.').isClicked(increase('clicks'))
+    showEach('texts').in('plain-list')
+    showEach('todos').in('rich-list')
+    show('Nothing to do.').onlyIf('todos').isEmpty()
+    show(the('clicks')).in('clicks')
+  `)
+  window.document.querySelector('[name=task]').value = 'Nothing to do.'
+  submit(window, '#f')
+  assert.equal(isShown(window, '#empty'), false)
+  assert.equal(isShown(window, '#plain-list li'), true, 'the simple row stays')
+  assert.equal(isShown(window, '#rich-list .task'), true, 'the part of the row stays')
+  assert.equal(isShown(window, '#rich-list li'), true)
+  // A button that shows text of a visitor does not get the name of that text.
+  click(window, '#rich-list button')
+  assert.equal(text(window, '#clicks'), '0')
+  assert.deepEqual(errors, [])
+})
+
+test('a button with an icon keeps the name of its text', () => {
+  const window = page(`
+    <button id="a"><span>+</span> Add one</button>
+    <button id="b"><svg><title>bin</title></svg>Remove <b>1</b></button>
+    <p id="total"></p>
+  `)
+  const messages = warnings(window)
+  run(window, `
+    remember('count').startsAs(0)
+    when('Add one').isClicked(increase('count'))
+    show('Add one').onlyIf('count').isLessThan(2)
+    show(the('count')).in('total')
+  `)
+  click(window, '#a')
+  assert.equal(text(window, '#total'), '1')
+  // A click on the icon counts too.
+  window.document.querySelector('#a span').click()
+  assert.equal(text(window, '#total'), '2')
+  assert.equal(isShown(window, '#a'), false)
+  assert.deepEqual(messages, [])
+})

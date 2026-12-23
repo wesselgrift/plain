@@ -736,9 +736,9 @@ test('the new words throw plain errors', () => {
 
 // ---- The example pages ----
 
-const demoFolder = path.join(__dirname, '..', 'demo')
+const demoFolder = path.join(__dirname, '..', 'examples')
 
-for (const file of fs.readdirSync(demoFolder).filter((name) => name.endsWith('.html'))) {
+for (const file of fs.readdirSync(demoFolder).filter((name) => name.endsWith('.html') && name !== 'index.html')) {
   test(`the example ${file} runs without errors or warnings`, async () => {
     // Read the two fields of the example, as the browser does.
     const example = new JSDOM(fs.readFileSync(path.join(demoFolder, file), 'utf8')).window.document

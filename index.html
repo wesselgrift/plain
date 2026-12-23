@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plain - make a web page do things, in sentences</title>
-  <link rel="stylesheet" href="demo/editor.css">
+  <title>Plain - the library for people who hate syntax</title>
+  <link rel="stylesheet" href="examples/editor.css">
 </head>
 <body data-page="start">
-  <h1>Make a web page do things. Write it in sentences.</h1>
-  <p>Plain is one small file. You describe what the page does, and Plain reads it back to you in English. Change the code below and see.</p>
+  <p class="badge"><a href="docs.html"><b>New</b> Now without if statements <span aria-hidden="true">&rarr;</span></a></p>
+  <h1>The library for people who <span class="blue">hate</span> <span class="purple">syntax</span>.</h1>
+  <p>Plain is code that reads like a bedtime story. You write what the page must do. Plain reads it back in English, to prove it listened. Go on, change the code.</p>
+  <p class="actions"><a class="button dark" href="plain.js" download>Download plain.js</a> <a class="button" href="examples/index.html">See the examples</a></p>
 
   <textarea id="plain-code">
 remember('count').startsAs(0)
@@ -23,11 +25,37 @@ show('Clicks: ', the('count')).in('total')
 </textarea>
 
   <main class="more">
-    <h2>Start in 3 steps</h2>
+    <p class="eyebrow">Before and after</p>
+    <h2>The same counter, two ways</h2>
+    <p>One of these you can read to a child.</p>
+    <div class="sayings">
+      <section class="card">
+        <pre data-code="plain">let count = 0
+const button = document.querySelector('#add')
+const total = document.querySelector('#total')
+
+button.addEventListener('click', () => {
+  count++
+  total.textContent = `Clicks: ${count}`
+})
+total.textContent = `Clicks: ${count}`</pre>
+        <p><b>The old way.</b> Round brackets, curly brackets, an arrow made of an equals sign, and a backtick that nobody can find on the keyboard.</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">remember('count').startsAs(0)
+
+when('Add one').isClicked(increase('count'))
+show('Clicks: ', the('count')).in('total')</pre>
+        <p><b>The Plain way.</b> Three sentences. Your grandmother can review this.</p>
+      </section>
+    </div>
+
+    <p class="eyebrow">Setup</p>
+    <h2>The install guide (it is short)</h2>
     <ol>
-      <li><a href="plain.js" download>Download plain.js</a> and put it next to your page.</li>
+      <li><a href="plain.js" download>Download plain.js</a>. That was the install.</li>
       <li>Add it at the end of your page.</li>
-      <li>Write your sentences under it.</li>
+      <li>Write sentences under it.</li>
     </ol>
     <pre data-code="html">&lt;button>Add one&lt;/button>
 &lt;p id="total">&lt;/p>
@@ -39,9 +67,11 @@ show('Clicks: ', the('count')).in('total')
   when('Add one').isClicked(increase('count'))
   show('Clicks: ', the('count')).in('total')
 &lt;/script></pre>
-    <p>There is nothing to install. You name an element by the text on it, or by its id.</p>
+    <p>No terminal. No build step. No folder of 400 MB that you must never open.</p>
 
-    <h2>More things you can say</h2>
+    <p class="eyebrow">The language</p>
+    <h2>Code that reads like fiction</h2>
+    <p>Short fiction. Mostly about todo lists.</p>
     <div class="sayings">
       <section class="card">
         <pre data-code="plain">remember('todos').asList().forever()</pre>
@@ -68,16 +98,34 @@ show('Clicks: ', the('count')).in('total')
         <p>Remember books. Load it from "books.json".</p>
       </section>
     </div>
-    <p>Each example in the bar at the top is a page that you can change and run. The <a href="docs.html">docs</a> list each word of Plain.</p>
+    <p>The gray text is not ours. Plain wrote it, from the code above it. The plot is thin, but the code works.</p>
 
-    <h2>Mistakes in plain words</h2>
-    <p>A typing mistake does not fail in silence. Plain shows a box on your page that says what is wrong, and which line has the problem.</p>
+    <p class="eyebrow">When it breaks</p>
+    <h2>Errors that do not hate you</h2>
+    <p>Other code says: <code>Uncaught TypeError: Cannot read properties of null (reading 'textContent')</code>. Plain says:</p>
     <div class="problem-example">
       <b>Plain found a problem</b>
       I can't find "totl" on this page. Did you mean "total"?
     </div>
+    <p>It shows the message on your page, with the line that has the typo. It does not sigh.</p>
+
+    <p class="eyebrow">Questions</p>
+    <h2>Fair questions</h2>
+    <dl class="questions">
+      <dt>Is this real JavaScript?</dt>
+      <dd>Yes. Do not tell anyone.</dd>
+      <dt>Where are the if and the for?</dt>
+      <dd>Gone. Nobody has missed them yet.</dd>
+      <dt>Can I build the next big social network with it?</dt>
+      <dd>No. You can build a todo list. That is what everybody builds anyway.</dd>
+      <dt>Where do the semicolons go?</dt>
+      <dd>In the bin.</dd>
+      <dt>What if I like syntax?</dt>
+      <dd>The <a href="docs.html">docs</a> have a section for you. We do not judge.</dd>
+    </dl>
+    <p>Each <a href="examples/index.html">example</a> is a page that you can change and run. The <a href="docs.html">docs</a> list each word of Plain.</p>
   </main>
 
-  <script src="demo/editor.js"></script>
+  <script src="examples/editor.js"></script>
 </body>
 </html>

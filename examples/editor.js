@@ -135,7 +135,7 @@
     }
     textarea { display: block; width: 100%; box-sizing: border-box; }
     button:focus-visible, input:focus-visible, textarea:focus-visible {
-      outline: 2px solid #d9480f; outline-offset: 1px;
+      outline: 2px solid #2563eb; outline-offset: 1px;
     }
     ul, ol { padding: 0; list-style: none; }
     li {
@@ -166,31 +166,33 @@
   // ---- The page around the fields ----
 
   const examples = [
-    ['counter', 'Counter'],
-    ['todo', 'Todo list'],
-    ['greeting', 'Greeting'],
-    ['tabs', 'Tabs'],
-    ['dialog', 'Dialog'],
-    ['light-switch', 'Light switch'],
-    ['search', 'Search'],
-    ['letter-counter', 'Letter counter'],
-    ['sign-up', 'Sign-up form'],
-    ['cart', 'Shopping cart'],
-    ['guestbook', 'Guestbook'],
-    ['steps', 'Steps'],
-    ['stopwatch', 'Stopwatch'],
-    ['tickets', 'Tickets'],
-    ['order', 'Order'],
-    ['hint', 'Hint'],
-    ['books', 'Books'],
+    ['counter', 'Counter', 'A number that goes up, and a button that shows up when it can do something.'],
+    ['todo', 'Todo list', 'Add, tick, remove. The list stays after a reload.'],
+    ['greeting', 'Greeting', 'The page follows what you type.'],
+    ['tabs', 'Tabs', 'Choose one out of three buttons.'],
+    ['dialog', 'Dialog', 'A box that asks "Are you sure?".'],
+    ['light-switch', 'Light switch', 'One value changes the text, the buttons and the colors.'],
+    ['search', 'Search', 'A list that shows only the items with the text you type.'],
+    ['letter-counter', 'Letter counter', 'Counts letters and warns when there are too many.'],
+    ['sign-up', 'Sign-up form', 'A form that reacts while you type and after you send it.'],
+    ['cart', 'Shopping cart', 'Two lists and a total price.'],
+    ['guestbook', 'Guestbook', 'A form with two fields that fills a list.'],
+    ['steps', 'Steps', 'Three steps with Next and Back.'],
+    ['stopwatch', 'Stopwatch', 'Something that happens every second.'],
+    ['tickets', 'Tickets', 'Plain does the math.'],
+    ['order', 'Order', 'A menu and a checkbox.'],
+    ['hint', 'Hint', 'Something that shows while the mouse is over a button.'],
+    ['books', 'Books', 'A list that comes from a file on a server.'],
   ]
 
   // The start page and the docs lie one folder above the examples.
-  const isStartPage = document.body.dataset.page === 'start'
-  const isDocsPage = document.body.dataset.page === 'docs'
-  const isExample = !isStartPage && !isDocsPage
-  const demoFolder = isExample ? '' : 'demo/'
-  const rootFolder = isExample ? '../' : ''
+  // The list of examples lies in the same folder as the examples.
+  const pageKind = document.body.dataset.page || 'example'
+  const isStartPage = pageKind === 'start'
+  const isExample = pageKind === 'example'
+  const isInFolder = isExample || pageKind === 'examples'
+  const examplesFolder = isInFolder ? '' : 'examples/'
+  const rootFolder = isInFolder ? '../' : ''
   const plainFile = `${rootFolder}plain.js`
 
   // The examples show the code above the read-back and the HTML, next to the result.
@@ -219,49 +221,70 @@
 
   // The start page shows the three steps side by side: code, English, result.
   const startLayout = `
+    <div class="stage">
     <div class="columns start-columns">
       <section class="card">
-        <div class="card-title">You write this</div>
+        <div class="card-title">You write a story</div>
         <div class="editor" data-field="plain-code"></div>
       </section>
       <section class="card">
-        <div class="card-title">Plain reads it as</div>
+        <div class="card-title">Plain reads it back</div>
         <ol id="read-back"></ol>
       </section>
       <section class="card">
-        <div class="card-title">You get this <button id="start-again" hidden>Start again</button></div>
+        <div class="card-title">And it works <button id="start-again" hidden>Start again</button></div>
         <iframe id="result" title="Result"></iframe>
       </section>
     </div>
     <section class="card html-card">
-      <div class="card-title">The HTML of this page</div>
+      <div class="card-title">The boring part (HTML)</div>
       <div class="editor" data-field="html-code"></div>
     </section>
+    </div>
   `
 
   // A page file holds only a title, an intro and two fields.
   // This builds the rest of the page around them.
   function buildPage() {
     const currentFile = location.pathname.split('/').pop()
-    const links = examples
-      .map(([file, name]) => {
-        const current = isExample && currentFile === `${file}.html` ? ' aria-current="page"' : ''
-        return `<a href="${demoFolder}${file}.html"${current}>${name}</a>`
-      })
-      .join('')
+    const position = examples.findIndex(([file]) => currentFile === `${file}.html`)
+    const current = (isCurrent) => (isCurrent ? ' aria-current="page"' : '')
+    const pagerLink = (example, label) =>
+      example ? `<a href="${example[0]}.html"><small>${label}</small>${example[1]}</a>` : '<span></span>'
 
     const page = document.createElement('div')
     page.className = 'page'
     page.innerHTML = `
       <header class="top">
         <a class="logo" href="${rootFolder}index.html">Plain</a>
-        <nav class="demos" aria-label="Examples">
-          <a class="docs-link" href="${rootFolder}docs.html"${isDocsPage ? ' aria-current="page"' : ''}>Docs</a>
-          ${links}
+        <nav class="links" aria-label="Pages">
+          <a href="${examplesFolder}index.html"${current(isInFolder)}>Examples</a>
+          <a href="${rootFolder}docs.html"${current(pageKind === 'docs')}>Docs</a>
         </nav>
+        <a class="button dark small" href="${plainFile}" download>Download</a>
       </header>
-      <div class="intro"></div>
-      ${isStartPage ? startLayout : isDocsPage ? '' : exampleLayout}
+      <div class="intro">
+        ${isExample ? '<p class="crumbs"><a href="index.html">Examples</a> /</p>' : ''}
+      </div>
+      ${isStartPage ? startLayout : isExample ? exampleLayout : ''}
+      ${
+        pageKind === 'examples'
+          ? `<div class="example-grid">${examples
+              .map(
+                ([file, name, about]) =>
+                  `<a class="card example-card" href="${file}.html"><b>${name}</b><span>${about}</span></a>`
+              )
+              .join('')}</div>`
+          : ''
+      }
+      ${
+        isExample
+          ? `<nav class="pager" aria-label="Other examples">
+               ${pagerLink(examples[position - 1], 'Previous')}
+               ${pagerLink(examples[position + 1], 'Next')}
+             </nav>`
+          : ''
+      }
     `
     page.querySelector('.intro').append(...document.querySelectorAll('body > h1, body > p'))
     for (const slot of page.querySelectorAll('.editor')) {
@@ -280,8 +303,8 @@
   }
 
   buildPage()
-  // The docs have no code to run.
-  if (isDocsPage) return
+  // Only the start page and the examples have code to run.
+  if (!isStartPage && !isExample) return
 
   const result = document.querySelector('#result')
   const readBack = document.querySelector('#read-back')

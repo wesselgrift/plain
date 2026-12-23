@@ -70,7 +70,7 @@ Line by line:
 4. Show "Total: " and the count in the total. Plain keeps it up to date.
 5. Show "Reset" only if the count is more than 0.
 
-Open [demo/counter.html](demo/counter.html) to try it. You can change the code on that page and see the result.
+Open [examples/counter.html](examples/counter.html) to try it. You can change the code on that page and see the result.
 
 ## Example: a todo list
 
@@ -110,29 +110,31 @@ Line by line:
 
 How does Plain know where the text goes? By name. The field has `name="task"`. The `<template>` holds the HTML of one row. In that row, the element with `class="task"` gets the task.
 
-Open [demo/todo.html](demo/todo.html) to try it.
+Open [demo/todo.html](examples/todo.html) to try it.
 
 ## More examples
+
+[examples/index.html](examples/index.html) lists all the examples.
 
 Each page shows the code next to the result. You can change the code on the page.
 
 | Example | What it shows |
 | --- | --- |
-| [Greeting](demo/greeting.html) | The page follows what you type. |
-| [Tabs](demo/tabs.html) | Choose one out of three buttons. |
-| [Dialog](demo/dialog.html) | A box that asks "Are you sure?". |
-| [Light switch](demo/light-switch.html) | One value changes the text, the buttons and the colors. |
-| [Search](demo/search.html) | A list that shows only the items with the text you type. |
-| [Letter counter](demo/letter-counter.html) | Counts letters and warns when there are too many. |
-| [Sign-up form](demo/sign-up.html) | A form that reacts while you type and after you send it. |
-| [Shopping cart](demo/cart.html) | Two lists and a total price. |
-| [Guestbook](demo/guestbook.html) | A form with two fields that fills a list. |
-| [Steps](demo/steps.html) | Three steps with Next and Back. |
-| [Stopwatch](demo/stopwatch.html) | Something that happens every second. |
-| [Tickets](demo/tickets.html) | Plain does the math. |
-| [Order](demo/order.html) | A menu and a checkbox. |
-| [Hint](demo/hint.html) | Something that shows while the mouse is over a button. |
-| [Books](demo/books.html) | A list that comes from a file on a server. |
+| [Greeting](examples/greeting.html) | The page follows what you type. |
+| [Tabs](examples/tabs.html) | Choose one out of three buttons. |
+| [Dialog](examples/dialog.html) | A box that asks "Are you sure?". |
+| [Light switch](examples/light-switch.html) | One value changes the text, the buttons and the colors. |
+| [Search](examples/search.html) | A list that shows only the items with the text you type. |
+| [Letter counter](examples/letter-counter.html) | Counts letters and warns when there are too many. |
+| [Sign-up form](examples/sign-up.html) | A form that reacts while you type and after you send it. |
+| [Shopping cart](examples/cart.html) | Two lists and a total price. |
+| [Guestbook](examples/guestbook.html) | A form with two fields that fills a list. |
+| [Steps](examples/steps.html) | Three steps with Next and Back. |
+| [Stopwatch](examples/stopwatch.html) | Something that happens every second. |
+| [Tickets](examples/tickets.html) | Plain does the math. |
+| [Order](examples/order.html) | A menu and a checkbox. |
+| [Hint](examples/hint.html) | Something that shows while the mouse is over a button. |
+| [Books](examples/books.html) | A list that comes from a file on a server. |
 
 ## All the words
 
@@ -330,7 +332,7 @@ Plain.explain()
 > When "Add one" is clicked, increase count.
 > Show "Reset" only if count is more than 0.
 
-Use this to check that the code says what you mean. Each demo page shows these sentences below the code.
+Use this to check that the code says what you mean. Each example page shows these sentences below the code.
 
 ## When something goes wrong
 

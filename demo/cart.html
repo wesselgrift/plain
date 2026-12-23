@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shopping cart - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Shopping cart</h1>
+  <p>Two lists. A click moves a product to the cart, and Plain adds up the prices.</p>
+
+  <textarea id="plain-code">
+remember('products').asListOf('name', 'price')
+  .with('Coffee', 3)
+  .with('Cake', 4)
+  .with('Tea', 2)
+
+remember('cart').asList()
+
+showEach('products').in('product-list')
+when('Add to cart').isClicked(add(theItem).to('cart'))
+
+showEach('cart').in('cart-list')
+when('Remove').isClicked(remove(theItem).from('cart'))
+
+show('Total: €', total('price').of('cart')).in('total')
+show('Your cart is empty.').onlyIf('cart').isEmpty()
+</textarea>
+
+  <textarea id="html-code">
+<h3>Products</h3>
+<ul id="product-list">
+  <template>
+    <li>
+      <span><span class="name"></span>, €<span class="price"></span></span>
+      <button>Add to cart</button>
+    </li>
+  </template>
+</ul>
+
+<h3>Your cart</h3>
+<ul id="cart-list">
+  <template>
+    <li><span class="name"></span> <button>Remove</button></li>
+  </template>
+</ul>
+<p>Your cart is empty.</p>
+<p id="total"></p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

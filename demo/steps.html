@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steps - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Steps</h1>
+  <p>Walk through three steps with Next and Back.</p>
+
+  <textarea id="plain-code">
+remember('step').startsAs(1)
+
+when('Next').isClicked(increase('step'))
+when('Back').isClicked(decrease('step'))
+
+show('Step ', the('step'), ' of 3').in('progress')
+
+show('step-1').onlyIf('step').is(1)
+show('step-2').onlyIf('step').is(2)
+show('step-3').onlyIf('step').is(3)
+
+show('Back').onlyIf('step').isMoreThan(1)
+show('Next').onlyIf('step').isLessThan(3)
+</textarea>
+
+  <textarea id="html-code">
+<p id="progress"></p>
+
+<p id="step-1">First, pick a name for your shop.</p>
+<p id="step-2">Then, add your first product.</p>
+<p id="step-3">Done. Your shop is ready.</p>
+
+<button>Back</button>
+<button>Next</button>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

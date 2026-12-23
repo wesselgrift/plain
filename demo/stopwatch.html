@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stopwatch - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Stopwatch</h1>
+  <p>Something that happens every second, but only while the clock runs.</p>
+
+  <textarea id="plain-code">
+remember('seconds').startsAs(0)
+remember('clock').startsAs('stopped')
+
+when('Start').isClicked(set('clock').to('running'))
+when('Stop').isClicked(set('clock').to('stopped'))
+when('Reset').isClicked(set('seconds').to(0))
+
+every(1).second(increase('seconds')).onlyIf('clock').is('running')
+
+show(the('seconds'), ' seconds').in('time')
+show('Start').onlyIf('clock').is('stopped')
+show('Stop').onlyIf('clock').is('running')
+</textarea>
+
+  <textarea id="html-code">
+<style>
+  #time { font-size: 32px; font-weight: 650; }
+</style>
+
+<p id="time"></p>
+<button>Start</button>
+<button>Stop</button>
+<button>Reset</button>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

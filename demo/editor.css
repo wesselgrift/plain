@@ -1,0 +1,282 @@
+:root {
+  --paper: #f6f4ef;
+  --surface: #ffffff;
+  --line: #e4e0d6;
+  --ink: #24231f;
+  --muted: #77736a;
+  --accent: #d9480f;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px 64px;
+}
+
+/* ---- Top bar ---- */
+
+/* editor.js builds the page. Hide the bare fields until it is ready. */
+body:not(.ready) {
+  visibility: hidden;
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 22px 0;
+}
+
+.logo {
+  padding-top: 3px;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.logo::after {
+  content: '.';
+  color: var(--accent);
+}
+
+.demos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.demos a {
+  padding: 4px 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.demos a:hover {
+  border-color: #bdb8ab;
+  color: var(--ink);
+}
+
+.demos a[aria-current] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---- Title ---- */
+
+.intro {
+  padding: 36px 0 32px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+}
+
+.intro p {
+  max-width: 34em;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 18px;
+}
+
+/* ---- Layout ---- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.code-column {
+  display: grid;
+  gap: 24px;
+}
+
+.result-column {
+  position: sticky;
+  top: 24px;
+}
+
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .result-column {
+    position: static;
+    grid-row: 1;
+  }
+
+  h1 {
+    font-size: 34px;
+  }
+
+  #result {
+    height: 300px;
+  }
+}
+
+/* ---- Cards ---- */
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(36 35 31 / 0.04), 0 8px 24px -16px rgb(36 35 31 / 0.12);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+
+.card:focus-within {
+  border-color: #bdb8ab;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+#start-again {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+#start-again:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+#result {
+  display: block;
+  width: 100%;
+  height: 440px;
+  border: 0;
+}
+
+/* ---- Code fields ---- */
+
+/* The colored copy and the field lie on top of each other. They must use the
+   same font, spacing and line breaks, or the cursor does not match the text. */
+.editor {
+  display: grid;
+}
+
+.editor > pre,
+.editor > textarea {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 16px 18px 18px;
+  border: 0;
+  font: 13.5px/1.7 var(--mono);
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.editor > pre {
+  pointer-events: none;
+}
+
+.editor > textarea {
+  width: 100%;
+  height: 100%;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+  resize: none;
+  overflow: hidden;
+  outline: none;
+}
+
+.editor > textarea::selection {
+  background: rgb(217 72 15 / 0.18);
+  color: transparent;
+}
+
+.code-comment {
+  color: #9a968b;
+  font-style: italic;
+}
+
+.code-text {
+  color: #1a7f4b;
+}
+
+.code-number,
+.code-keyword,
+.code-attribute {
+  color: #7a4ea3;
+}
+
+.code-plain {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.code-method,
+.code-tag {
+  color: #1d5fa8;
+}
+
+.code-bracket {
+  color: #9a968b;
+}
+
+/* ---- The read-back ---- */
+
+#read-back {
+  margin: 0;
+  padding: 14px 18px 16px 40px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+#read-back li {
+  padding: 3px 0 3px 4px;
+}
+
+#read-back li::marker {
+  color: var(--muted);
+  font-size: 13px;
+}

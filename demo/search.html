@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Search</h1>
+  <p>A list that shows only the items with the text you type.</p>
+
+  <textarea id="plain-code">
+remember('search').startsAs('')
+remember('fruits').asList('Apple', 'Banana', 'Cherry', 'Grape', 'Orange', 'Pineapple')
+
+when('search-field').isTyped(set('search').to(theText))
+
+showEach('fruits').thatContain(the('search')).in('fruit-list')
+</textarea>
+
+  <textarea id="html-code">
+<input id="search-field" placeholder="Search a fruit">
+
+<ul id="fruit-list"></ul>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

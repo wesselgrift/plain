@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Todo list - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Todo list</h1>
+  <p>A list that grows and shrinks. The list is still there after you reload the page.</p>
+
+  <textarea id="plain-code">
+remember('todos').asList().forever()
+
+when('todo-form').isSubmitted(add(theForm).to('todos'))
+when('Remove').isClicked(remove(theItem).from('todos'))
+
+showEach('todos').in('todo-list')
+show('Nothing to do.').onlyIf('todos').isEmpty()
+</textarea>
+
+  <textarea id="html-code">
+<form id="todo-form">
+  <input name="task" placeholder="What do you need to do?" required>
+  <button>Add</button>
+</form>
+
+<ul id="todo-list">
+  <template>
+    <li><span class="task"></span> <button>Remove</button></li>
+  </template>
+</ul>
+
+<p>Nothing to do.</p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

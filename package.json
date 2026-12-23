@@ -1,0 +1,12 @@
+{
+  "name": "plain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small JavaScript library that reads almost like English.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "jsdom": "^31.3.0"
+  }
+}

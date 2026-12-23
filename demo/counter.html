@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Counter - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Counter</h1>
+  <p>A button that counts. Change the code and the result follows.</p>
+
+  <textarea id="plain-code">
+remember('count').startsAs(0)
+
+when('Add one').isClicked(increase('count'))
+when('Reset').isClicked(set('count').to(0))
+
+show('Total: ', the('count')).in('total')
+show('Reset').onlyIf('count').isMoreThan(0)
+</textarea>
+
+  <textarea id="html-code">
+<p id="total"></p>
+<button>Add one</button>
+<button>Reset</button>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

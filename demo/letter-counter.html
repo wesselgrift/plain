@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Letter counter - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Letter counter</h1>
+  <p>Counts the letters while you type, and warns when there are too many.</p>
+
+  <textarea id="plain-code">
+remember('message').startsAs('')
+
+when('message-field').isTyped(set('message').to(theText))
+
+show(countOf('message'), ' of 50 letters').in('counter')
+
+mark('counter').as('warning').onlyIf(countOf('message')).isMoreThan(50)
+show('Your message is too long.').onlyIf(countOf('message')).isMoreThan(50)
+</textarea>
+
+  <textarea id="html-code">
+<style>
+  .warning { color: #c0392b; font-weight: 600; }
+</style>
+
+<textarea id="message-field" rows="4" placeholder="Write a short message">&lt;/textarea>
+
+<p id="counter"></p>
+<p>Your message is too long.</p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

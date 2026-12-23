@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Greeting - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Greeting</h1>
+  <p>The page follows what you type.</p>
+
+  <textarea id="plain-code">
+remember('name').startsAs('you')
+
+when('name-field').isTyped(set('name').to(theText))
+
+show('Hello, ', the('name'), '!').in('greeting')
+</textarea>
+
+  <textarea id="html-code">
+<input id="name-field" placeholder="What is your name?">
+
+<p id="greeting"></p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

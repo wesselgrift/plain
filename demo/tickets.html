@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tickets - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Tickets</h1>
+  <p>Plain does the math: the number of tickets times the price.</p>
+
+  <textarea id="plain-code">
+remember('tickets').startsAs(1)
+
+when('More').isClicked(increase('tickets'))
+when('Fewer').isClicked(decrease('tickets'))
+
+show(the('tickets'), ' tickets of €12').in('amount')
+show('Total: €', the('tickets').times(12)).in('total')
+
+show('Fewer').onlyIf('tickets').isMoreThan(1)
+</textarea>
+
+  <textarea id="html-code">
+<p id="amount"></p>
+<button>Fewer</button>
+<button>More</button>
+
+<p id="total"></p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

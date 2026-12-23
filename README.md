@@ -1,0 +1,321 @@
+# Plain
+
+Plain makes a web page react to clicks and typing. You describe what must happen, in lines that read like sentences.
+
+```js
+remember('count').startsAs(0)
+
+when('Add one').isClicked(increase('count'))
+
+show('Total: ', the('count')).in('total')
+```
+
+Read it aloud: *Remember a count that starts as 0. When "Add one" is clicked, increase the count. Show "Total: " and the count in the total.*
+
+## Start
+
+You need one file: `plain.js`. Put it next to your HTML file. There is nothing to install.
+
+Add two script tags at the **end** of the `<body>`. The first loads Plain. The second holds your own lines.
+
+```html
+<body>
+  ... your page ...
+
+  <script src="plain.js"></script>
+  <script>
+    // your lines go here
+  </script>
+</body>
+```
+
+Open the HTML file in your browser. That is all.
+
+## Two things to know first
+
+**1. You name parts of the page the way you see them.**
+For a button, use the text on it: `'Add one'`.
+For other parts, give them an `id` in the HTML and use that: `'total'` is `<p id="total">`.
+A `class` also works. Then the name stands for every element with that class.
+
+**2. You name the things Plain must remember.**
+`remember('count').startsAs(0)` makes a value with the name `count`.
+After that, `'count'` is its name in every other line.
+Write `the('count')` in a place where you could also write text. So `show('Total: ', the('count'))` shows the text "Total: " and then the count.
+
+## Example: a counter
+
+```html
+<p id="total"></p>
+<button>Add one</button>
+<button>Reset</button>
+
+<script src="plain.js"></script>
+<script>
+  remember('count').startsAs(0)
+
+  when('Add one').isClicked(increase('count'))
+  when('Reset').isClicked(set('count').to(0))
+
+  show('Total: ', the('count')).in('total')
+  show('Reset').onlyIf('count').isMoreThan(0)
+</script>
+```
+
+Line by line:
+
+1. Remember a count. It starts as 0.
+2. When "Add one" is clicked, increase the count.
+3. When "Reset" is clicked, set the count to 0.
+4. Show "Total: " and the count in the total. Plain keeps it up to date.
+5. Show "Reset" only if the count is more than 0.
+
+Open [demo/counter.html](demo/counter.html) to try it. You can change the code on that page and see the result.
+
+## Example: a todo list
+
+```html
+<form id="todo-form">
+  <input name="task">
+  <button>Add</button>
+</form>
+
+<ul id="todo-list">
+  <template>
+    <li><span class="task"></span> <button>Remove</button></li>
+  </template>
+</ul>
+
+<p>Nothing to do.</p>
+
+<script src="plain.js"></script>
+<script>
+  remember('todos').asList().forever()
+
+  when('todo-form').isSubmitted(add(theForm).to('todos'))
+  when('Remove').isClicked(remove(theItem).from('todos'))
+
+  showEach('todos').in('todo-list')
+  show('Nothing to do.').onlyIf('todos').isEmpty()
+</script>
+```
+
+Line by line:
+
+1. Remember the todos as a list. The list starts empty. Keep it forever, so it is still there after a reload.
+2. When the todo form is sent, add the form to the todos. Plain empties the form after that.
+3. When "Remove" is clicked, remove the item of that row from the todos.
+4. Show each todo in the todo list.
+5. Show "Nothing to do." only if the todos are empty.
+
+How does Plain know where the text goes? By name. The field has `name="task"`. The `<template>` holds the HTML of one row. In that row, the element with `class="task"` gets the task.
+
+Open [demo/todo.html](demo/todo.html) to try it.
+
+## More examples
+
+Each page shows the code next to the result. You can change the code on the page.
+
+| Example | What it shows |
+| --- | --- |
+| [Greeting](demo/greeting.html) | The page follows what you type. |
+| [Tabs](demo/tabs.html) | Choose one out of three buttons. |
+| [Dialog](demo/dialog.html) | A box that asks "Are you sure?". |
+| [Light switch](demo/light-switch.html) | One value changes the text, the buttons and the colors. |
+| [Search](demo/search.html) | A list that shows only the items with the text you type. |
+| [Letter counter](demo/letter-counter.html) | Counts letters and warns when there are too many. |
+| [Sign-up form](demo/sign-up.html) | A form that reacts while you type and after you send it. |
+| [Shopping cart](demo/cart.html) | Two lists and a total price. |
+| [Guestbook](demo/guestbook.html) | A form with two fields that fills a list. |
+| [Steps](demo/steps.html) | Three steps with Next and Back. |
+| [Stopwatch](demo/stopwatch.html) | Something that happens every second. |
+| [Tickets](demo/tickets.html) | Plain does the math. |
+
+## All the words
+
+### Remember
+
+| Line | What it does |
+| --- | --- |
+| `remember('count').startsAs(0)` | Remembers a number or a text with a name. |
+| `remember('todos').asList()` | Remembers a list that starts empty. |
+| `remember('fruits').asList('Apple', 'Banana')` | Remembers a list that starts with these items. |
+| `remember('products').asListOf('name', 'price')` | Remembers a list of items with named parts. Add each item with `.with(...)`. |
+| `remember('todos').asList().forever()` | Add `.forever()` to keep the value after the page reloads. |
+| `the('count')` | Stands for the value, in a place where you could also write text. |
+| `countOf('todos')` | Stands for the number of items in a list, or the number of letters in a text. |
+| `total('price').of('cart')` | Stands for the sum of one named part of each item in a list. |
+
+### Math
+
+After `the('tickets')` you can write `.plus(...)`, `.minus(...)`, `.times(...)` and `.dividedBy(...)`.
+
+```js
+show('Total: €', the('tickets').times(12)).in('total')
+show('Each pays €', the('bill').dividedBy(the('people'))).in('share')
+```
+
+The result stays up to date when a value changes.
+
+### Things that happen
+
+| Line | Happens when |
+| --- | --- |
+| `when('Add one').isClicked(...)` | someone clicks it. |
+| `when('todo-form').isSubmitted(...)` | someone sends the form. The page does not reload, and Plain empties the form. |
+| `when('name-field').isTyped(...)` | someone types in the field. |
+
+Put what must happen between the brackets. For more than one thing, put a comma between them:
+
+```js
+when('Reset').isClicked(set('count').to(0), set('message').to('Start again'))
+```
+
+`when` also works for elements that appear later, such as rows in a list.
+
+| Line | Happens |
+| --- | --- |
+| `every(1).second(increase('seconds'))` | each second. |
+| `every(5).seconds(...).onlyIf('clock').is('running')` | every 5 seconds, but only while the test is true. |
+| `choose('tab').from('Home', 'Prices', 'Contact')` | when someone clicks one of these buttons. It sets `tab` to the text of that button. |
+
+`choose` also gives the chosen button the class `chosen`, so your CSS can make it stand out.
+
+### What must happen
+
+| Line | What it does |
+| --- | --- |
+| `increase('count')` | Adds 1. For numbers only. |
+| `decrease('count')` | Subtracts 1. For numbers only. |
+| `set('count').to(0)` | Replaces the value. |
+| `add('Milk').to('todos')` | Adds an item to a list. |
+| `remove(theItem).from('todos')` | Removes an item from a list. |
+
+These words stand for details of what happened:
+
+| Word | What it stands for |
+| --- | --- |
+| `theForm` | All the fields of the form that was sent. |
+| `theField('task')` | The text of one field of that form. |
+| `theText` | The text that was typed. |
+| `theItem` | The item of the row that was clicked or typed in. |
+
+```js
+when('name-field').isTyped(set('name').to(theText))
+show('Hello ', the('name')).in('greeting')
+```
+
+### Show
+
+| Line | What it does |
+| --- | --- |
+| `show('Hello').in('greeting')` | Puts text in an element. |
+| `show('Total: ', the('count')).in('total')` | Puts text and values in an element, and keeps it up to date. |
+| `show('Reset').onlyIf('count').isMoreThan(0)` | Shows the element only when the test is true. |
+| `showEach('todos').in('todo-list')` | Shows one row per item. |
+| `showEach('fruits').thatContain(the('search')).in('fruit-list')` | Shows only the items with that text in them. |
+| `mark('room').as('dark').onlyIf('light').is('off')` | Gives the element the class `dark` only when the test is true. |
+
+After `onlyIf('count')` you can write:
+
+| Test | True when |
+| --- | --- |
+| `.is(5)` | the value is 5. |
+| `.isNot(5)` | the value is not 5. |
+| `.isMoreThan(5)` | the value is more than 5. |
+| `.isLessThan(5)` | the value is less than 5. |
+| `.isEmpty()` | the list or text is empty. |
+| `.isNotEmpty()` | the list or text is not empty. |
+
+`mark` changes how something looks. You write the look in the CSS of your page, for example `.dark { background: black; }`.
+
+Plain always puts content on the page as text, never as HTML. So text that a visitor types cannot break your page.
+
+### Lists
+
+A simple list holds texts. Each row becomes an `<li>` with that text.
+
+```html
+<form id="name-form"><input name="name"> <button>Add</button></form>
+<ul id="name-list"></ul>
+```
+
+```js
+remember('names').asList()
+
+when('name-form').isSubmitted(add(theField('name')).to('names'))
+showEach('names').in('name-list')
+```
+
+A list can also hold items with named parts:
+
+```js
+remember('products').asListOf('name', 'price')
+  .with('Coffee', 3)
+  .with('Cake', 4)
+```
+
+Read it aloud: *Remember the products as a list of name and price, with Coffee for 3 and Cake for 4.*
+
+For richer rows, put a `<template>` inside the list, with one element around the whole row. Each named part then goes in the element with the same class. A form works the same way: add the whole form to the list with `add(theForm)`, as in the todo list above.
+
+## Plain reads your code back
+
+Plain can say in English what it understood. Each line of code becomes one sentence:
+
+```js
+Plain.explain()
+```
+
+> Remember count. It starts as 0.
+> When "Add one" is clicked, increase count.
+> Show "Reset" only if count is more than 0.
+
+Use this to check that the code says what you mean. Each demo page shows these sentences below the code.
+
+## When something goes wrong
+
+Plain reports problems in plain words. It shows them in a box at the bottom of your page, so you do not need the console.
+
+> I can't find "Add on" on this page. Did you mean "Add one"?
+
+> I don't remember "cuont". Did you mean "count"?
+
+> I can't use "increase" here, because this value is a list. "increase" only works on numbers.
+
+> This line is not finished: show("Reset").onlyIf("count") It needs a test such as .is(...), .isMoreThan(...) or .isEmpty() after it.
+
+When your site is finished, add this line. Then your visitors do not see the box:
+
+```js
+Plain.hideProblems()
+```
+
+## For people who write JavaScript
+
+Every place that takes an action or a test also takes a function. `the('count')` gives an object with `.value`, `.set()`, `.increase()`, `.decrease()`, `.add()`, `.remove()` and `.change(item, changes)`.
+
+```js
+when('Double').isClicked(() => the('count').set(the('count').value * 2))
+show(() => `${the('todos').value.length} left`).in('summary')
+show('warning').onlyIf(() => the('count').value > 10 && the('name').value === '')
+```
+
+- A function for `isClicked` gets the item of the row. For `isSubmitted` it gets the fields and the item. For `isTyped` it gets the text and the item.
+- `showEach` takes a function that returns a list, for example a filtered list.
+- `showEach('todos').as((todo) => ({ '.task': todo.title })).in('todo-list')` says yourself which text goes where. If `as` returns text, that text fills the row.
+- A CSS selector such as `'#menu li'` works as a name.
+- Plain adds 19 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
+- Change a value with Plain's words. If you change `.value` yourself, for example with `the('todos').value.push(...)`, the page does not update.
+
+## Work on Plain itself
+
+The whole library is one file: [plain.js](plain.js). The tests need Node.js.
+
+```bash
+npm install
+```
+
+```bash
+npm test
+```

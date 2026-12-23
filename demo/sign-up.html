@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign-up form - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Sign-up form</h1>
+  <p>The button shows up when you type a name. After you send the form, a welcome takes its place.</p>
+
+  <textarea id="plain-code">
+remember('name').startsAs('')
+remember('member').startsAs('')
+
+when('name-field').isTyped(set('name').to(theText))
+when('signup-form').isSubmitted(set('member').to(theField('name')))
+
+show('Type your name to sign up.').onlyIf('name').isEmpty()
+show('Sign up').onlyIf('name').isNotEmpty()
+
+show('Welcome, ', the('member'), '!').in('welcome')
+show('welcome').onlyIf('member').isNotEmpty()
+show('signup-form').onlyIf('member').isEmpty()
+</textarea>
+
+  <textarea id="html-code">
+<form id="signup-form">
+  <input id="name-field" name="name" placeholder="Your name">
+  <button>Sign up</button>
+</form>
+
+<p>Type your name to sign up.</p>
+<p id="welcome"></p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

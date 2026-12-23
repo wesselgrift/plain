@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tabs - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Tabs</h1>
+  <p>Three buttons that each show their own text.</p>
+
+  <textarea id="plain-code">
+remember('tab').startsAs('Home')
+
+choose('tab').from('Home', 'Prices', 'Contact')
+
+show('home-text').onlyIf('tab').is('Home')
+show('prices-text').onlyIf('tab').is('Prices')
+show('contact-text').onlyIf('tab').is('Contact')
+</textarea>
+
+  <textarea id="html-code">
+<style>
+  .chosen { background: #24231f; color: white; }
+</style>
+
+<button>Home</button>
+<button>Prices</button>
+<button>Contact</button>
+
+<p id="home-text">Welcome to our coffee shop.</p>
+<p id="prices-text">Coffee costs €3. Cake costs €4.</p>
+<p id="contact-text">Call us on 555 0100.</p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

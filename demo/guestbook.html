@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guestbook - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Guestbook</h1>
+  <p>A form with two fields. Each message becomes a row with both parts.</p>
+
+  <textarea id="plain-code">
+remember('messages').asList()
+
+when('message-form').isSubmitted(add(theForm).to('messages'))
+
+showEach('messages').in('message-list')
+show('Messages: ', countOf('messages')).in('count')
+</textarea>
+
+  <textarea id="html-code">
+<form id="message-form">
+  <input name="name" placeholder="Your name" required>
+  <input name="message" placeholder="Your message" required>
+  <button>Post</button>
+</form>
+
+<p id="count"></p>
+
+<ul id="message-list">
+  <template>
+    <li><span><b class="name"></b> says: <span class="message"></span></span></li>
+  </template>
+</ul>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

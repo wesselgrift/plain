@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Light switch - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Light switch</h1>
+  <p>One value changes the text, the buttons and the colors.</p>
+
+  <textarea id="plain-code">
+remember('light').startsAs('on')
+
+when('Turn the light off').isClicked(set('light').to('off'))
+when('Turn the light on').isClicked(set('light').to('on'))
+
+show('The light is ', the('light'), '.').in('status')
+show('Turn the light off').onlyIf('light').is('on')
+show('Turn the light on').onlyIf('light').is('off')
+
+mark('room').as('dark').onlyIf('light').is('off')
+</textarea>
+
+  <textarea id="html-code">
+<style>
+  #room { padding: 24px; border-radius: 12px; background: #fff3c4; }
+  #room.dark { background: #1d1c1a; color: white; }
+</style>
+
+<div id="room">
+  <p id="status"></p>
+  <button>Turn the light off</button>
+  <button>Turn the light on</button>
+</div>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

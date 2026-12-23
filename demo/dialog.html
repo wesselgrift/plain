@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dialog - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Dialog</h1>
+  <p>A box that asks "Are you sure?" before something happens.</p>
+
+  <textarea id="plain-code">
+remember('box').startsAs('closed')
+remember('message').startsAs('')
+
+when('Delete my account').isClicked(set('box').to('open'))
+when('Cancel').isClicked(set('box').to('closed'))
+when('Yes, delete it').isClicked(
+  set('box').to('closed'),
+  set('message').to('Your account is gone.')
+)
+
+show('confirm-box').onlyIf('box').is('open')
+show(the('message')).in('message')
+</textarea>
+
+  <textarea id="html-code">
+<style>
+  #confirm-box {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: rgb(0 0 0 / 0.4);
+  }
+  #confirm-box div { padding: 24px; border-radius: 12px; background: white; }
+</style>
+
+<button>Delete my account</button>
+<p id="message"></p>
+
+<div id="confirm-box">
+  <div>
+    <p>Are you sure?</p>
+    <button>Yes, delete it</button>
+    <button>Cancel</button>
+  </div>
+</div>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

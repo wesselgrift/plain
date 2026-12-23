@@ -1858,3 +1858,52 @@ test('fillEach throws plain errors', async () => {
   assert.throws(() => window.fillEach('count').from('/w'), /"fillEach" needs a list/)
   assert.throws(() => window.fillEach('cities').from(5), /"from" needs a web address/)
 })
+
+// ---- llms.txt ----
+
+const llms = fs.readFileSync(path.join(__dirname, '..', 'llms.txt'), 'utf8')
+
+test('llms.txt names each word of Plain', () => {
+  const window = page('')
+  const missing = Object.keys(window.Plain).filter((word) => !new RegExp(`\\b${word}\\b`).test(llms))
+  assert.deepEqual(missing, [])
+  assert.match(llms, new RegExp(`the ${Object.keys(window.Plain).length - 3} global names`))
+})
+
+test('each full page in llms.txt runs without a problem', async () => {
+  const pages = [...llms.matchAll(/```html\n([\s\S]*?)```/g)].map((match) => match[1])
+  assert.equal(pages.length, 4)
+  for (const html of pages) {
+    const code = html.match(/<script>\n([\s\S]*?)<\/script>/)[1]
+    const window = page(html.replace(/<script[\s\S]*?<\/script>/g, ''))
+    const errors = pageErrors(window)
+    const messages = warnings(window)
+    window.fetch = async () => ({ ok: true, json: async () => [{ title: 'Emma', year: 1815 }] })
+    run(window, code)
+    await later(window, 5)
+    assert.deepEqual([errors, messages, problemBoxText(window)], [[], [], ''], code)
+  }
+})
+
+test('the single lines in llms.txt are real Plain', async () => {
+  const window = page(`
+    <button>Go</button><p id="out"></p><ul id="list"></ul>
+    <ul id="products"><template><li><b class="name"></b><i class="price"></i></li></template></ul>
+  `)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('count').startsAs(2)
+    remember('products').asListOf('name', 'price').with('Coffee', 3).with('Cake', 4)
+    when('Go').isClicked(set('count').to(the('count').times(2)))
+    whenKey('Right').isPressed(increase('count'))
+    whenKey('Up').isPressed(increase('count'))
+    whenKey('Down').isPressed(decrease('count'))
+    showEach('products').sortedBy('price').reversed().in('products')
+    show(the('count').plus(1)).in('out')
+  `)
+  click(window, 'button')
+  assert.equal(text(window, '#out'), '5')
+  assert.deepEqual(texts(window, '#products .name'), ['Cake', 'Coffee'])
+  assert.deepEqual(errors, [])
+  assert.equal(problemBoxText(window), '')
+})

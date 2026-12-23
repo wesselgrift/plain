@@ -384,6 +384,10 @@ show('warning').onlyIf(() => the('count').value > 10 && the('name').value === ''
 - Plain adds 29 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
 - Change a value with Plain's words. If you change `.value` yourself, for example with `the('todos').value.push(...)`, the page does not update.
 
+## Write Plain with an AI
+
+An AI model does not know Plain yet. Give it [llms.txt](llms.txt) first. That file holds every word of Plain, the rules, and the words that do not exist.
+
 ## Work on Plain itself
 
 The whole library is one file: [plain.js](plain.js). The tests need Node.js.

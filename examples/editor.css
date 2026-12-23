@@ -189,7 +189,7 @@ h1 {
   margin-right: auto;
 }
 
-[data-page='start'] .intro p:not(.badge, .actions) {
+[data-page='start'] .intro p:not(.badge, .actions, .for-ai) {
   font-size: 20px;
   line-height: 1.45;
 }
@@ -781,4 +781,10 @@ h1 {
   .entry {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.intro .for-ai {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--muted, #6b6b6b);
 }

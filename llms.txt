@@ -1,0 +1,306 @@
+# Plain
+
+> Plain is a small JavaScript library. It makes a web page react to clicks and typing, with lines that read like English sentences. It is for people who cannot code. It is one file, `plain.js`, with no build step.
+
+This file is for AI models that write Plain code. It lists every word of Plain. Use only the words in this file. Do not guess a word.
+
+## Rules
+
+1. Write one sentence-like line per thing. Each line starts with a Plain word such as `remember`, `when` or `show`.
+2. Do not write variables, `if`, `else`, loops, functions, `document.querySelector` or `addEventListener`. Plain has a word for each of these.
+3. Put `<script src="plain.js"></script>` at the end of the `<body>`. Put the Plain lines in a second `<script>` after it.
+4. Write each `remember` line before the lines that use its name.
+5. Name a button by the text on it: `'Add one'`. Name any other element by its `id`: `'total'` is `<p id="total">`. A `class` also works, and then the name stands for every element with that class.
+6. Name a remembered value with a short word in quotes: `'count'`. Use the same name in every other line.
+7. Write `the('count')` where the value must appear in a text or a sum. Write only `'count'` after `set`, `increase`, `onlyIf` and the other words that take a name.
+8. Plain has no "else". For the other case, write a second line with the opposite test.
+9. Plain puts content on the page as text, never as HTML.
+10. Look and layout belong in CSS. Plain only shows, hides, fills and sets a class.
+
+## A full page
+
+```html
+<p id="total"></p>
+<button>Add one</button>
+<button>Reset</button>
+
+<script src="plain.js"></script>
+<script>
+  remember('count').startsAs(0)
+
+  when('Add one').isClicked(increase('count'))
+  when('Reset').isClicked(set('count').to(0))
+
+  show('Total: ', the('count')).in('total')
+  show('Reset').onlyIf('count').isMoreThan(0)
+</script>
+```
+
+## Remember
+
+```js
+remember('count').startsAs(0)                      // a number, a text, true or false
+remember('todos').asList()                         // a list that starts empty
+remember('fruits').asList('Apple', 'Banana')       // a list of texts
+remember('products').asListOf('name', 'price')     // a list of items with named parts
+  .with('Coffee', 3)
+  .with('Cake', 4)
+remember('todos').asList().forever()               // still there after a reload
+remember('books').from('books.json')               // JSON from a web address: a list or one item
+remember('weather').from('weather.json').take('current')   // one named part of the answer
+remember('todos').from('/api/todos').andSaveChanges()      // sends the whole value back with PUT after each change
+remember('left').as(countOf('todos'))              // a name for a value that follows other values
+```
+
+- A value from `.as(...)` cannot be changed with `set`, `increase` or the other actions.
+- A value from `.from(...)` is an empty list until the data arrives.
+- `.from(...)` does not work on a page that is opened from the disk. The page needs a web server.
+
+## Values
+
+```js
+the('count')                                 // the value
+countOf('todos')                             // the number of items in a list, or of letters in a text
+countOf('todos').where('done').is(true)      // the number of items that pass a test
+total('price').of('cart')                    // the sum of one named part of each item
+the('tickets').times(12)                     // math: .plus() .minus() .times() .dividedBy()
+the('bill').dividedBy(the('people'))
+```
+
+## When
+
+```js
+when('Add one').isClicked(increase('count'))
+when('todo-form').isSubmitted(add(theForm).to('todos'))   // the page does not reload, and Plain empties the form
+when('name-field').isTyped(set('name').to(theText))
+when('size').isChanged(set('size').to(theChoice))         // a select or a checkbox
+when('card').isHovered(set('hint').to('shown'))
+when('card').isNoLongerHovered(set('hint').to('hidden'))
+whenKey('Escape').isPressed(set('box').to('closed'))      // 'Enter', 'Escape', 'Space', 'Left', 'Right', 'Up', 'Down', or a letter
+every(1).second(increase('seconds'))
+every(5).seconds(increase('count')).onlyIf('clock').is('running')
+after(3).seconds(set('note').to(''))                      // once, 3 seconds after the page opens
+choose('tab').from('Home', 'Prices', 'Contact')           // a click on one of these buttons sets 'tab' to its text
+```
+
+- More actions in one line: put a comma between them.
+- A `when` line can end with a test: `when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)`
+- `after` also works as an action: `when('Save').isClicked(set('note').to('Saved'), after(2).seconds(set('note').to('')))`
+- `choose` gives the chosen button the class `chosen`.
+- While someone types in a field, `whenKey` only reacts to Escape.
+
+## Actions
+
+Actions go inside `isClicked(...)`, `isSubmitted(...)`, `isTyped(...)`, `isChanged(...)`, `isHovered(...)`, `isNoLongerHovered(...)`, `isPressed(...)`, `second(...)` and `seconds(...)`.
+
+```js
+increase('count')                                    // adds 1
+decrease('count')                                    // subtracts 1
+set('count').to(0)                                   // replaces the value
+add('Milk').to('todos')                              // adds an item to a list
+remove(theItem).from('todos')                        // removes an item from a list
+remove(each).from('todos').where('done').is(true)    // removes each item that passes the test
+empty('todos')                                       // makes a list or a text empty
+change('done').of(theItem).to(true)                  // changes one named part of an item
+change('goals').of(theItem).by(1)                    // adds a number to one named part
+change('done').ofEach('todos').to(true)              // changes that part of each item
+```
+
+Words for details of what happened:
+
+```js
+theForm            // all the fields of the form that was sent, as one item. Each field name is a part name.
+theField('task')   // the text of one field of that form
+theText            // the text that was typed
+theChoice          // what was picked. For a checkbox: true or false.
+theItem            // the item of the row, or of the card, that was clicked or typed in
+each               // only in remove(each).from(...).where(...)
+```
+
+## Show
+
+```js
+show('Hello').in('greeting')                                  // puts text in an element
+show('Total: ', the('count')).in('total')                     // text and values, kept up to date
+show('Reset').onlyIf('count').isMoreThan(0)                   // shows the element only while the test is true
+mark('room').as('dark').onlyIf('light').is('off')             // sets the class 'dark' only while the test is true
+pages('home', 'menu', 'contact')                              // shows one of these elements at a time
+```
+
+- `show('Reset').onlyIf(...)` shows or hides the element with that name. It does not write text.
+- `pages` works with links such as `<a href="#menu">` and with the back button. The open link gets the class `chosen`. Use `pages` once per file. It makes a value with the name `page`, so `set('page').to('menu')` opens a part.
+
+## Tests
+
+After `onlyIf('name')`:
+
+```js
+.is(5)   .isNot(5)   .isMoreThan(5)   .isLessThan(5)
+.isEmpty()   .isNotEmpty()
+.isLoading()   .isSaving()   .hasFailed()        // for a value with .from(...)
+```
+
+- `.is(...)` also takes a text, `true`, `false`, or a value such as `the('max')`.
+- Join tests with `.and('agree').is(true)` or `.or('name').is('Ann')`. Use only `and` or only `or` in one line.
+- After `where('part')` only `.is`, `.isNot`, `.isMoreThan` and `.isLessThan` work.
+
+## Lists on the page
+
+```js
+showEach('todos').in('todo-list')
+showEach('fruits').thatContain(the('search')).in('fruit-list')    // only the items with that text
+showEach('todos').where('done').is(false).in('todo-list')         // only the items that pass the test
+showEach('products').sortedBy('price').in('product-list')         // low to high, or A to Z
+showEach('fruits').sorted().in('fruit-list')                      // for a list of texts or numbers
+showEach('products').sortedBy('price').reversed().in('product-list')
+showEach('home').as('player').in('home-list')                     // uses <template id="player">
+markEach('todos').as('finished').where('done').is(true)           // sets a class on each row that passes
+fillEach('cities').from('weather.json?city={city}').take('current')   // loads data for each item
+```
+
+How a row is filled:
+
+- A list of texts needs no template. Each item becomes an `<li>`.
+- A list of items with named parts needs a `<template>`. Put it inside the list element, or give it an `id` and use `.as('that-id')`.
+- The template must have one element around the whole row.
+- Each named part goes in the element with the same class. The part `price` fills `<span class="price">`.
+- A checkbox with that class gets the tick. A field with that class gets the value.
+- At least one class in the template must match a part name. Otherwise Plain reports a problem.
+- A button in a row knows its item. So `remove(theItem).from('todos')` needs no id.
+- In `fillEach`, `{city}` in the address stands for the part `city` of that item. The answer must be one item with named parts. Its parts are added to the item.
+
+```html
+<form id="todo-form">
+  <input name="task">
+  <button>Add</button>
+</form>
+
+<ul id="todo-list">
+  <template>
+    <li><input type="checkbox" class="done"> <span class="task"></span> <button>Remove</button></li>
+  </template>
+</ul>
+
+<p>Nothing to do.</p>
+
+<script src="plain.js"></script>
+<script>
+  remember('todos').asList().forever()
+
+  when('todo-form').isSubmitted(add(theForm).to('todos'))
+  when('done').isChanged(change('done').of(theItem).to(theChoice))
+  when('Remove').isClicked(remove(theItem).from('todos'))
+
+  showEach('todos').in('todo-list')
+  markEach('todos').as('finished').where('done').is(true)
+  show('Nothing to do.').onlyIf('todos').isEmpty()
+</script>
+```
+
+## Cards
+
+`use` fills each tag of your own from the `<template>` with the same id.
+
+```js
+use('product-card')
+```
+
+- The name needs a `-` in it.
+- The values on the tag are the parts of its item. `price="3"` becomes the number 3.
+- A tag with `from="user"` follows the remembered value with the name `user`. That value must be one item. The card stays hidden until the item is there.
+- A button in a card knows the item of its card, as `theItem`.
+- The same template also works for a list, with `showEach(...).as('product-card')`.
+- For cards that come from data, use `showEach`. Do not write one tag per item.
+
+```html
+<template id="product-card">
+  <div class="product">
+    <b class="name"></b>
+    <span class="price"></span>
+    <button>Add to cart</button>
+  </div>
+</template>
+
+<product-card name="Coffee" price="3"></product-card>
+<product-card name="Cake" price="4"></product-card>
+
+<p id="sum"></p>
+<div id="cart-list"></div>
+
+<script src="plain.js"></script>
+<script>
+  use('product-card')
+
+  remember('cart').asList()
+  when('Add to cart').isClicked(add(theItem).to('cart'))
+
+  showEach('cart').as('product-card').in('cart-list')
+  show('Total: ', total('price').of('cart')).in('sum')
+</script>
+```
+
+## Data from a server
+
+```html
+<p>Loading the books...</p>
+<p>The books did not load.</p>
+
+<ul id="book-list">
+  <template>
+    <li><b class="title"></b> <span class="year"></span></li>
+  </template>
+</ul>
+
+<script src="plain.js"></script>
+<script>
+  remember('books').from('books.json')
+
+  showEach('books').sortedBy('year').in('book-list')
+
+  show('Loading the books...').onlyIf('books').isLoading()
+  show('The books did not load.').onlyIf('books').hasFailed()
+</script>
+```
+
+## Words that do not exist
+
+| Do not write | Write this |
+| --- | --- |
+| `hide('box')` | `show('box').onlyIf('state').is('open')` |
+| `toggle('light')` | Two buttons, or two `when` lines with their own button text, each with `set('light').to(...)` |
+| `when('Add').click(...)` or `.onClick(...)` | `when('Add').isClicked(...)` |
+| `when('field').isChanged(...)` for typing | `when('field').isTyped(...)` |
+| `if (...) { ... } else { ... }` | Two lines, each with `.onlyIf(...)` and the opposite test |
+| `const count = ...` or `let` | `remember('count').startsAs(...)` |
+| `the('count') + 1` | `the('count').plus(1)`, or `increase('count')` as an action |
+| `the('count') > 5` | `.onlyIf('count').isMoreThan(5)` |
+| `set('count').to(the('count') * 2)` | `set('count').to(the('count').times(2))` |
+| `addClass`, `removeClass` | `mark('name').as('class').onlyIf(...)` |
+| `for`, `forEach`, `map` | `showEach`, `markEach`, `fillEach`, `change(...).ofEach(...)`, `remove(each)` |
+| `filter` | `.where('part').is(...)` or `.thatContain(...)` |
+| `fetch(...)` | `remember('name').from('address')` |
+| `setTimeout`, `setInterval` | `after(2).seconds(...)`, `every(1).second(...)` |
+| `localStorage` | `.forever()` |
+| `innerHTML`, `textContent` | `show(...).in('name')` |
+| `isGreaterThan`, `isAtLeast`, `equals`, `contains` | `isMoreThan`, `isLessThan`, `is`, `isNot` |
+| `showEach('todos').in('list').where(...)` | `.where(...)` goes before `.in(...)` |
+| `<product-card>` tags for each row of a list | `showEach('products').as('product-card').in('product-list')` |
+
+## Check the code
+
+- `Plain.explain()` gives one English sentence per line of code. Compare the sentences with what the user asked.
+- Plain shows each problem in a box on the page, with the line of code. A problem often says "Did you mean ...?".
+- `Plain.hideProblems()` hides that box for visitors of a finished site.
+- `Plain.withoutGlobalNames()` removes the 29 global names and gives them back as one object.
+
+## All the words
+
+Global names: `remember`, `the`, `countOf`, `total`, `when`, `whenKey`, `choose`, `every`, `after`, `show`, `showEach`, `mark`, `markEach`, `fillEach`, `pages`, `use`, `increase`, `decrease`, `set`, `add`, `remove`, `empty`, `change`, `each`, `theItem`, `theText`, `theChoice`, `theForm`, `theField`.
+
+On `Plain`: `Plain.explain()`, `Plain.hideProblems()`, `Plain.withoutGlobalNames()`.
+
+## More
+
+- [Docs](docs.html): each word with a longer description.
+- [Examples](examples/index.html): 22 small pages, each with code that you can change.
+- [plain.js](plain.js): the library.

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Order</h1>
+  <p>A menu and a checkbox. The page follows each choice.</p>
+
+  <textarea id="plain-code">
+remember('size').startsAs('Small')
+remember('gift').startsAs(false)
+
+when('size').isChanged(set('size').to(theChoice))
+when('gift').isChanged(set('gift').to(theChoice))
+
+show('You ordered a ', the('size'), ' cake.').in('summary')
+show('We add a ribbon and a card.').onlyIf('gift').is(true)
+</textarea>
+
+  <textarea id="html-code">
+<select id="size">
+  <option>Small</option>
+  <option>Medium</option>
+  <option>Large</option>
+</select>
+
+<label><input type="checkbox" id="gift"> Wrap it as a gift</label>
+
+<p id="summary"></p>
+<p>We add a ribbon and a card.</p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

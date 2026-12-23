@@ -6,11 +6,29 @@
 
   // Plain shows its problems on the page, because a beginner does not know the console.
   let problemsAreHidden = false
+
+  // The line of Plain code that runs right now, rebuilt as text. A problem names it.
+  let currentLine = null
+
+  // Runs a part of a line. A problem that comes out of it gets the line.
+  function inLine(code, run) {
+    const previous = currentLine
+    currentLine = code
+    try {
+      return run()
+    } catch (error) {
+      // The first line to catch the problem is the closest to its cause.
+      if (error && error.fromPlain && !error.line) error.line = code
+      throw error
+    } finally {
+      currentLine = previous
+    }
+  }
   let problemBox = null
   const shownProblems = new Set()
 
   // Two messages with the same `subject` are about the same problem. Only the first shows.
-  function showOnPage(message, subject = message) {
+  function showOnPage(message, subject = message, line = null) {
     if (problemsAreHidden || !document.body || shownProblems.has(subject)) return
     shownProblems.add(subject)
     if (!problemBox) {
@@ -29,6 +47,10 @@
           .top { display: flex; justify-content: space-between; font-weight: 650; }
           button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; }
           p { margin: 8px 0 0; }
+          code {
+            display: block; margin-top: 4px; padding: 6px 8px; border-radius: 6px; overflow-x: auto;
+            background: rgb(122 38 6 / 0.08); font: 13px/1.4 ui-monospace, Menlo, monospace; white-space: pre;
+          }
         </style>
         <div class="box" role="alert">
           <div class="top">Plain found a problem <button>Close</button></div>
@@ -37,9 +59,14 @@
       problemBox.querySelector('button').addEventListener('click', hideProblemBox)
       document.body.append(host)
     }
-    const line = document.createElement('p')
-    line.textContent = message
-    problemBox.querySelector('.box').append(line)
+    const text = document.createElement('p')
+    text.textContent = message
+    problemBox.querySelector('.box').append(text)
+    if (line) {
+      const code = document.createElement('code')
+      code.textContent = line
+      text.append(' Look at this line:', code)
+    }
   }
 
   function hideProblemBox() {
@@ -58,11 +85,11 @@
 
   function warn(message, subject) {
     console.warn(message)
-    showOnPage(message, subject)
+    showOnPage(message, subject, currentLine)
   }
 
   window.addEventListener('error', (event) => {
-    if (event.error && event.error.fromPlain) showOnPage(event.error.message, event.error.subject)
+    if (event.error && event.error.fromPlain) showOnPage(event.error.message, event.error.subject, event.error.line)
   })
 
   // ---- Tracking changes ----
@@ -71,6 +98,7 @@
   let activeWatcher = null
 
   function keepUpToDate(run) {
+    const line = currentLine
     const watcher = {
       reads: new Set(),
       run() {
@@ -80,7 +108,7 @@
         const previous = activeWatcher
         activeWatcher = watcher
         try {
-          run()
+          inLine(line, run)
         } finally {
           activeWatcher = previous
         }
@@ -190,9 +218,8 @@
   function codeOf(value) {
     if (typeof value === 'string') return quote(value)
     if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-    return descriptions.has(value) && valuesByName.get(descriptions.get(value)) === value
-      ? `the(${quote(descriptions.get(value))})`
-      : '...'
+    if (codes.has(value)) return codes.get(value)
+    return typeof value === 'function' ? '() => ...' : '...'
   }
 
   // How a value reads in a sentence.
@@ -207,8 +234,12 @@
 
   const valuesByName = new Map()
   const rememberedValues = new WeakSet()
+  // For an item that `change` made: the item it replaced. Its row stays on the page.
+  const previousVersions = new WeakMap()
   // What each value or event word is called in a sentence.
   const descriptions = new WeakMap()
+  // How each value, action or event word looks in code.
+  const codes = new WeakMap()
 
   // Cuts long tails such as 0.30000000000000004.
   const tidy = (number) => Math.round(number * 100) / 100
@@ -232,7 +263,8 @@
               toNumber(readPart(other), word, sayValue(other))
             )
           ),
-        `${sayValue(value)} ${word === 'dividedBy' ? 'divided by' : word} ${sayValue(other)}`
+        `${sayValue(value)} ${word === 'dividedBy' ? 'divided by' : word} ${sayValue(other)}`,
+        `${codeOf(value)}.${word}(${codeOf(other)})`
       )
     value.plus = math('plus', (a, b) => a + b)
     value.minus = math('minus', (a, b) => a - b)
@@ -301,6 +333,7 @@
         }
         const copy = [...value]
         copy[position] = { ...item, ...changes }
+        previousVersions.set(copy[position], item)
         remembered.set(copy)
       },
     }
@@ -311,7 +344,7 @@
   }
 
   // A value that Plain works out from remembered values, such as the size of a list.
-  function workedOut(read, description) {
+  function workedOut(read, description, code) {
     const result = {
       get value() {
         return read()
@@ -319,6 +352,7 @@
     }
     rememberedValues.add(result)
     descriptions.set(result, description)
+    codes.set(result, code)
     addMath(result)
     return result
   }
@@ -339,6 +373,7 @@
         )
       }
       const remembered = makeValue(value, name)
+      codes.set(remembered, `the(${quote(name)})`)
       valuesByName.set(name, remembered)
       return remembered
     }
@@ -438,7 +473,8 @@
     const remembered = the(name)
     return workedOut(
       () => sizeOf(remembered.value, 'countOf'),
-      `the number of ${sayValue(remembered)}`
+      `the number of ${sayValue(remembered)}`,
+      `countOf(${codeOf(name)})`
     )
   }
 
@@ -466,7 +502,7 @@
             sum += number
           }
           return tidy(sum)
-        }, `the total ${part} of ${sayValue(remembered)}`)
+        }, `the total ${part} of ${sayValue(remembered)}`, `total(${codeOf(part)}).of(${codeOf(name)})`)
       },
     }
   }
@@ -479,6 +515,7 @@
 
   function action(run, text, code) {
     plainActions.set(run, text)
+    codes.set(run, code)
     unusedActions.set(run, code)
     planCheck()
     return run
@@ -487,16 +524,23 @@
   // Words that stand for a detail of the event.
   const theItem = {}
   const theText = {}
+  const theChoice = {}
   const theForm = {}
   descriptions.set(theItem, 'the item of that row')
   descriptions.set(theText, 'the typed text')
+  descriptions.set(theChoice, 'the choice')
   descriptions.set(theForm, 'the form')
+  codes.set(theItem, 'theItem')
+  codes.set(theText, 'theText')
+  codes.set(theChoice, 'theChoice')
+  codes.set(theForm, 'theForm')
   const formFields = new WeakSet()
 
   function theField(name) {
     const field = { name }
     formFields.add(field)
     descriptions.set(field, `the field ${quote(name)}`)
+    codes.set(field, `theField(${quote(name)})`)
     return field
   }
 
@@ -515,6 +559,10 @@
     if (value === theText) {
       if (details.text === undefined) throw problem('"theText" only works inside isTyped.')
       return details.text
+    }
+    if (value === theChoice) {
+      if (details.choice === undefined) throw problem('"theChoice" only works inside isChanged.')
+      return details.choice
     }
     if (value === theForm) {
       needsForm('theForm', details)
@@ -588,6 +636,43 @@
           `remove ${sayValue(value)} from ${sayValue(remembered)}`,
           `${code}.from(${codeOf(name)})`
         )
+      },
+    }
+  }
+
+  // Changes one named part of an item in a list.
+  function change(part) {
+    if (typeof part !== 'string') {
+      throw problem(
+        `"change" needs the name of a part, like change("done").of(theItem).to(true), but I got ${describeType(part)}.`
+      )
+    }
+    const code = `change(${quote(part)})`
+    const done = begin(code, '.of(...)')
+    return {
+      of(item) {
+        done()
+        const codeWithItem = `${code}.of(${codeOf(item)})`
+        const doneOf = begin(codeWithItem, '.to(...)')
+        return {
+          to(value) {
+            doneOf()
+            return action(
+              (details) => {
+                const target = resolve(item, details)
+                const list = [...valuesByName.values()].find(
+                  (remembered) => Array.isArray(remembered.value) && remembered.value.includes(target)
+                )
+                if (!list) {
+                  throw problem("I can't change this item, because it is not in a list that I remember.")
+                }
+                list.change(target, { [part]: resolve(value, details) })
+              },
+              `change ${part} of ${sayValue(item)} to ${sayValue(value)}`,
+              `${codeWithItem}.to(${codeOf(value)})`
+            )
+          },
+        }
       },
     }
   }
@@ -729,6 +814,17 @@
     if (element.textContent !== text) element.textContent = text
   }
 
+  // Puts a value in an element of a row. A checkbox gets a tick, a field gets its text.
+  function setContent(element, value) {
+    if (element.matches('input[type=checkbox]')) {
+      element.checked = value === true
+    } else if (element.matches('input, select, textarea')) {
+      if (element.value !== String(value)) element.value = String(value)
+    } else {
+      setText(element, value)
+    }
+  }
+
   // ---- show ----
 
   function readPart(part) {
@@ -834,18 +930,20 @@
   const listeners = {}
 
   function listen(eventType, name, handle) {
+    const line = currentLine
     if (!listeners[eventType]) {
       const registered = (listeners[eventType] = [])
       document.addEventListener(eventType, (event) => {
-        for (const { name, handle } of registered) {
+        for (const { name, handle, line } of registered) {
           const element = findNamed(event.target, name)
           if (!element) continue
           const row = findRow(element)
-          handle({ hasItem: !!row, item: row && rowItems.get(row) }, element, event)
+          const details = { hasItem: !!row, item: row && rowItems.get(row) }
+          inLine(line, () => handle(details, element, event))
         }
       })
     }
-    listeners[eventType].push({ name, handle })
+    listeners[eventType].push({ name, handle, line })
   }
 
   function warnIfMissing(name) {
@@ -855,19 +953,44 @@
 
   function when(name) {
     needsName(name)
-    const done = begin(`when(${codeOf(name)})`, '.isClicked(...), .isSubmitted(...) or .isTyped(...)')
+    const done = begin(`when(${codeOf(name)})`, '.isClicked(...), .isTyped(...) or another word that starts with "is"')
     // While the page loads, the element may come after the script. Check when the page is ready.
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => warnIfMissing(name))
     } else {
       warnIfMissing(name)
     }
+    // A word for one kind of event. `prepare` reads the details of the event.
+    // It returns what a function action gets, or false to skip the event.
+    const on = (word, eventType, start, prepare = () => []) => (...actions) => {
+      done()
+      addSentence(`${start}, ${useActions(word, actions)}.`)
+      listen(eventType, name, (details, element, event) => {
+        const own = prepare(details, element, event)
+        if (own) runActions(actions, details, [...own, details.item])
+      })
+    }
+    // The mouse also moves between the parts inside an element. That does not count.
+    const fromOutside = (details, element, event) => !element.contains(event.relatedTarget) && []
+
     return {
-      isClicked(...actions) {
-        done()
-        addSentence(`When ${quote(name)} is clicked, ${useActions('isClicked', actions)}.`)
-        listen('click', name, (details) => runActions(actions, details, [details.item]))
-      },
+      isClicked: on('isClicked', 'click', `When ${quote(name)} is clicked`),
+      isHovered: on('isHovered', 'mouseover', `When the mouse moves over ${quote(name)}`, fromOutside),
+      isNoLongerHovered: on(
+        'isNoLongerHovered',
+        'mouseout',
+        `When the mouse leaves ${quote(name)}`,
+        fromOutside
+      ),
+      isTyped: on('isTyped', 'input', `When someone types in ${quote(name)}`, (details, field) => {
+        details.text = field.value
+        return [details.text]
+      }),
+      // For a checkbox the choice is true or false. For other fields it is the chosen text.
+      isChanged: on('isChanged', 'change', `When ${quote(name)} is changed`, (details, field) => {
+        details.choice = field.type === 'checkbox' ? field.checked : field.value
+        return [details.choice]
+      }),
       isSubmitted(...actions) {
         done()
         addSentence(
@@ -880,12 +1003,41 @@
           form.reset()
         })
       },
-      isTyped(...actions) {
+    }
+  }
+
+  // ---- whenKey ----
+
+  // Short names for keys. Other keys use the name on the key, such as "Enter" or "a".
+  const keyNames = {
+    space: ' ',
+    esc: 'escape',
+    left: 'arrowleft',
+    right: 'arrowright',
+    up: 'arrowup',
+    down: 'arrowdown',
+  }
+
+  function whenKey(key) {
+    if (typeof key !== 'string' || key === '') {
+      throw problem(
+        `"whenKey" needs the name of a key, like whenKey("Enter") or whenKey("a"), but I got ${describeType(key)}.`
+      )
+    }
+    const done = begin(`whenKey(${quote(key)})`, '.isPressed(...)')
+    return {
+      isPressed(...actions) {
         done()
-        addSentence(`When someone types in ${quote(name)}, ${useActions('isTyped', actions)}.`)
-        listen('input', name, (details, field) => {
-          details.text = field.value
-          runActions(actions, details, [details.text, details.item])
+        addSentence(`When the key ${quote(key)} is pressed, ${useActions('isPressed', actions)}.`)
+        const wanted = keyNames[key.toLowerCase()] || key.toLowerCase()
+        const line = currentLine
+        document.addEventListener('keydown', (event) => {
+          if (event.key.toLowerCase() !== wanted) return
+          // Someone who types in a field means the letters, not a command. Escape still works.
+          const isInField =
+            event.target.matches && event.target.matches('input, textarea, select, [contenteditable]')
+          if (isInField && wanted !== 'escape') return
+          inLine(line, () => runActions(actions, {}, []))
         })
       },
     }
@@ -935,8 +1087,9 @@
       const time = amount === 1 ? 'second' : `${amount} seconds`
       const sentence = addSentence(`Every ${time}, ${useActions('seconds', actions)}.`)
       let isOn = true
+      const line = currentLine
       setInterval(() => {
-        if (isOn) runActions(actions, {}, [])
+        if (isOn) inLine(line, () => runActions(actions, {}, []))
       }, amount * 1000)
       return {
         onlyIf: (test) =>
@@ -1037,8 +1190,13 @@
     }
 
     const rows = items.map((item) => {
-      const kept = oldRowsByItem.get(item)
+      // An item that `change` made takes over the row of the item it replaced.
+      const kept = oldRowsByItem.get(item) || oldRowsByItem.get(previousVersions.get(item))
       const row = (kept && kept.shift()) || createRow(template, item)
+      if (row.item !== item) {
+        row.item = item
+        rowItems.set(row.element, item)
+      }
       fillRow(list, row.element, item)
       return row
     })
@@ -1092,7 +1250,7 @@
     for (const [part, text] of Object.entries(item)) {
       for (const target of [element, ...element.querySelectorAll('*')]) {
         if (!target.classList.contains(part)) continue
-        setText(target, text)
+        setContent(target, text)
         filled++
       }
     }
@@ -1124,7 +1282,7 @@
           missingMessage(name, [list.template.content], `in the <template> of "${list.name}"`)
         )
       }
-      setText(target, text)
+      setContent(target, text)
     }
   }
 
@@ -1136,6 +1294,7 @@
     countOf,
     total,
     when,
+    whenKey,
     choose,
     every,
     show,
@@ -1146,10 +1305,39 @@
     set,
     add,
     remove,
+    change,
     theItem,
     theText,
+    theChoice,
     theForm,
     theField,
+  }
+
+  // Wraps a word, so Plain knows the text of the line while the word runs.
+  // The words that follow in the same line get the same wrap.
+  function withLine(code, word) {
+    return (...values) => {
+      const line = `${code}(${values.map(codeOf).join(', ')})`
+      return inLine(line, () => {
+        const result = word(...values)
+        const isNextWords =
+          result !== null &&
+          typeof result === 'object' &&
+          Object.getPrototypeOf(result) === Object.prototype &&
+          !rememberedValues.has(result) &&
+          !formFields.has(result)
+        if (!isNextWords) return result
+        const next = {}
+        for (const [name, value] of Object.entries(result)) {
+          next[name] = typeof value === 'function' ? withLine(`${line}.${name}`, value) : value
+        }
+        return next
+      })
+    }
+  }
+
+  for (const [name, word] of Object.entries(words)) {
+    if (typeof word === 'function') words[name] = withLine(name, word)
   }
 
   // Each word is a global name, so a line can start with it.

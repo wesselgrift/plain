@@ -27,7 +27,7 @@
       /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")/, // 3 text
       /\b(\d+(?:\.\d+)?)\b/, // 4 number
       /\b(const|let|function|return|if|else|for|of|new|true|false|null|undefined)\b/, // 5 keyword
-      /(?<!\.)\b((?:remember|when|showEach|show|increase|decrease|set|add|remove|the|theField|countOf|total|mark|choose|every)(?=\s*\()|theItem|theText|theForm)\b/, // 6 a Plain word
+      /(?<!\.)\b((?:remember|when|showEach|show|increase|decrease|set|add|remove|change|the|theField|countOf|total|mark|choose|every|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm)\b/, // 6 a Plain word
       /(?<=\.)([A-Za-z_]\w*)/, // 7 a word after a dot
       /(=>)/, // 8 arrow
     ]
@@ -123,6 +123,12 @@
     }
     :where(button):hover { background: #f6f4ef; }
     :where(button):active { background: #eeebe3; }
+    input[type=checkbox] { min-width: 0; margin: 0 6px 0 0; }
+    label { display: block; margin: 12px 0; }
+    select {
+      font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid #d9d5cb;
+      background: #fff; color: #24231f;
+    }
     input, textarea {
       font: inherit; padding: 7px 12px; border-radius: 8px; border: 1px solid #d9d5cb;
       color: inherit; min-width: 14em;
@@ -174,6 +180,8 @@
     ['steps', 'Steps'],
     ['stopwatch', 'Stopwatch'],
     ['tickets', 'Tickets'],
+    ['order', 'Order'],
+    ['hint', 'Hint'],
   ]
 
   // An example file holds only a title, an intro and two fields.

@@ -8,7 +8,7 @@
 </head>
 <body>
   <h1>Dialog</h1>
-  <p>A box that asks "Are you sure?" before something happens.</p>
+  <p>A box that asks "Are you sure?" before something happens. The Escape key closes it.</p>
 
   <textarea id="plain-code">
 remember('box').startsAs('closed')
@@ -16,6 +16,7 @@ remember('message').startsAs('')
 
 when('Delete my account').isClicked(set('box').to('open'))
 when('Cancel').isClicked(set('box').to('closed'))
+whenKey('Escape').isPressed(set('box').to('closed'))
 when('Yes, delete it').isClicked(
   set('box').to('closed'),
   set('message').to('Your account is gone.')

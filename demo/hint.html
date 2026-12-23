@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hint - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Hint</h1>
+  <p>A warning that shows while the mouse is over a button.</p>
+
+  <textarea id="plain-code">
+remember('hint').startsAs('hidden')
+
+when('Delete everything').isHovered(set('hint').to('shown'))
+when('Delete everything').isNoLongerHovered(set('hint').to('hidden'))
+
+show('Careful: you cannot undo this.').onlyIf('hint').is('shown')
+</textarea>
+
+  <textarea id="html-code">
+<button>Delete everything</button>
+
+<p>Careful: you cannot undo this.</p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

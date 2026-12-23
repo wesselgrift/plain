@@ -130,6 +130,8 @@ Each page shows the code next to the result. You can change the code on the page
 | [Steps](demo/steps.html) | Three steps with Next and Back. |
 | [Stopwatch](demo/stopwatch.html) | Something that happens every second. |
 | [Tickets](demo/tickets.html) | Plain does the math. |
+| [Order](demo/order.html) | A menu and a checkbox. |
+| [Hint](demo/hint.html) | Something that shows while the mouse is over a button. |
 
 ## All the words
 
@@ -164,6 +166,10 @@ The result stays up to date when a value changes.
 | `when('Add one').isClicked(...)` | someone clicks it. |
 | `when('todo-form').isSubmitted(...)` | someone sends the form. The page does not reload, and Plain empties the form. |
 | `when('name-field').isTyped(...)` | someone types in the field. |
+| `when('size').isChanged(...)` | someone picks from a menu or ticks a checkbox. |
+| `when('card').isHovered(...)` | the mouse moves over it. |
+| `when('card').isNoLongerHovered(...)` | the mouse leaves it. |
+| `whenKey('Escape').isPressed(...)` | someone presses that key. |
 
 Put what must happen between the brackets. For more than one thing, put a comma between them:
 
@@ -172,6 +178,8 @@ when('Reset').isClicked(set('count').to(0), set('message').to('Start again'))
 ```
 
 `when` also works for elements that appear later, such as rows in a list.
+
+For `whenKey`, use the name on the key: `'Enter'`, `'Escape'`, `'Space'`, `'Left'`, or a letter such as `'a'`. While someone types in a field, only Escape works, so typing a text does not set things off.
 
 | Line | Happens |
 | --- | --- |
@@ -190,6 +198,7 @@ when('Reset').isClicked(set('count').to(0), set('message').to('Start again'))
 | `set('count').to(0)` | Replaces the value. |
 | `add('Milk').to('todos')` | Adds an item to a list. |
 | `remove(theItem).from('todos')` | Removes an item from a list. |
+| `change('done').of(theItem).to(true)` | Changes one named part of an item in a list. |
 
 These words stand for details of what happened:
 
@@ -198,6 +207,7 @@ These words stand for details of what happened:
 | `theForm` | All the fields of the form that was sent. |
 | `theField('task')` | The text of one field of that form. |
 | `theText` | The text that was typed. |
+| `theChoice` | What was picked. For a checkbox this is `true` or `false`. |
 | `theItem` | The item of the row that was clicked or typed in. |
 
 ```js
@@ -257,6 +267,14 @@ remember('products').asListOf('name', 'price')
 
 Read it aloud: *Remember the products as a list of name and price, with Coffee for 3 and Cake for 4.*
 
+To change an item, name the part that changes. This ticks a todo as done:
+
+```js
+when('done').isChanged(change('done').of(theItem).to(theChoice))
+```
+
+A checkbox or a field in the row with the class `done` then shows that part.
+
 For richer rows, put a `<template>` inside the list, with one element around the whole row. Each named part then goes in the element with the same class. A form works the same way: add the whole form to the list with `add(theForm)`, as in the todo list above.
 
 ## Plain reads your code back
@@ -275,7 +293,7 @@ Use this to check that the code says what you mean. Each demo page shows these s
 
 ## When something goes wrong
 
-Plain reports problems in plain words. It shows them in a box at the bottom of your page, so you do not need the console.
+Plain reports problems in plain words. It shows them in a box at the bottom of your page, so you do not need the console. The box also shows the line of code that has the problem.
 
 > I can't find "Add on" on this page. Did you mean "Add one"?
 
@@ -305,7 +323,7 @@ show('warning').onlyIf(() => the('count').value > 10 && the('name').value === ''
 - `showEach` takes a function that returns a list, for example a filtered list.
 - `showEach('todos').as((todo) => ({ '.task': todo.title })).in('todo-list')` says yourself which text goes where. If `as` returns text, that text fills the row.
 - A CSS selector such as `'#menu li'` works as a name.
-- Plain adds 19 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
+- Plain adds 22 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
 - Change a value with Plain's words. If you change `.value` yourself, for example with `the('todos').value.push(...)`, the page does not update.
 
 ## Work on Plain itself

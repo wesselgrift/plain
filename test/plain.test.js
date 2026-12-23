@@ -849,7 +849,7 @@ test('a line that is not finished gives a warning', async () => {
   await later(window)
   assert.deepEqual(messages, [
     'This line is not finished: remember("name") It needs .startsAs(...) or .asList() after it.',
-    'This line is not finished: when("Go") It needs .isClicked(...), .isSubmitted(...) or .isTyped(...) after it.',
+    'This line is not finished: when("Go") It needs .isClicked(...), .isTyped(...) or another word that starts with "is" after it.',
     'This line is not finished: show("Hello") It needs .in(...) or .onlyIf(...) after it.',
     'This line is not finished: show("a").onlyIf("count") It needs a test such as .is(...), .isMoreThan(...) or .isEmpty() after it.',
     'This line is not finished: set("count") It needs .to(...) after it.',
@@ -1054,4 +1054,186 @@ test('a missing element shows once in the box, also when two lines name it', () 
     window.dispatchEvent(new window.ErrorEvent('error', { error, message: error.message }))
   }
   assert.equal(problemBoxText(window).split('I can\'t find "Fewer"').length, 2)
+})
+
+// ---- More events ----
+
+function mouse(window, type, selector, from = null) {
+  const event = new window.MouseEvent(type, { bubbles: true, relatedTarget: from })
+  window.document.querySelector(selector).dispatchEvent(event)
+}
+
+test('isHovered and isNoLongerHovered follow the mouse', () => {
+  const window = page('<div id="card"><b id="inside">Card</b></div>')
+  run(window, `
+    remember('hint').startsAs('hidden')
+    remember('moves').startsAs(0)
+    when('card').isHovered(set('hint').to('shown'), increase('moves'))
+    when('card').isNoLongerHovered(set('hint').to('hidden'))
+  `)
+  const inside = window.document.querySelector('#inside')
+  mouse(window, 'mouseover', '#card')
+  assert.equal(window.the('hint').value, 'shown')
+  // A move between the parts inside the card does not count.
+  mouse(window, 'mouseout', '#card', inside)
+  mouse(window, 'mouseover', '#inside', window.document.querySelector('#card'))
+  assert.equal(window.the('hint').value, 'shown')
+  assert.equal(window.the('moves').value, 1)
+  mouse(window, 'mouseout', '#inside')
+  assert.equal(window.the('hint').value, 'hidden')
+})
+
+function change(window, selector, set) {
+  const field = window.document.querySelector(selector)
+  set(field)
+  field.dispatchEvent(new window.Event('change', { bubbles: true }))
+}
+
+test('isChanged gives the choice of a select or a checkbox', () => {
+  const window = page(`
+    <select id="size"><option>Small</option><option>Large</option></select>
+    <input type="checkbox" id="gift">
+  `)
+  run(window, `
+    remember('size').startsAs('Small')
+    remember('gift').startsAs(false)
+    when('size').isChanged(set('size').to(theChoice))
+    when('gift').isChanged(set('gift').to(theChoice))
+  `)
+  change(window, '#size', (field) => { field.value = 'Large' })
+  change(window, '#gift', (field) => { field.checked = true })
+  assert.equal(window.the('size').value, 'Large')
+  assert.equal(window.the('gift').value, true)
+  change(window, '#gift', (field) => { field.checked = false })
+  assert.equal(window.the('gift').value, false)
+})
+
+function press(window, key, selector = 'body') {
+  const event = new window.KeyboardEvent('keydown', { key, bubbles: true })
+  window.document.querySelector(selector).dispatchEvent(event)
+}
+
+test('whenKey runs actions on a key press, but not while someone types in a field', () => {
+  const window = page('<input id="field">')
+  run(window, `
+    remember('enters').startsAs(0)
+    remember('spaces').startsAs(0)
+    remember('escapes').startsAs(0)
+    whenKey('enter').isPressed(increase('enters'))
+    whenKey('Space').isPressed(increase('spaces'))
+    whenKey('Escape').isPressed(increase('escapes'))
+  `)
+  for (const key of ['Enter', ' ', 'Escape', 'a']) press(window, key)
+  for (const key of ['Enter', ' ', 'Escape']) press(window, key, '#field')
+  assert.equal(window.the('enters').value, 1)
+  assert.equal(window.the('spaces').value, 1)
+  assert.equal(window.the('escapes').value, 2, 'Escape also works in a field')
+  assert.throws(() => window.whenKey(5), /"whenKey" needs the name of a key/)
+  assert.deepEqual([...window.Plain.explain()].slice(3, 4), ['When the key "enter" is pressed, increase enters.'])
+})
+
+// ---- Changing one item ----
+
+test('change sets one part of an item, and the row stays in place', () => {
+  const window = page(`
+    <ul id="list"><template>
+      <li><input type="checkbox" class="done"> <span class="task"></span> <input class="note"></li>
+    </template></ul>
+  `)
+  run(window, `
+    remember('todos').asListOf('task', 'done').with('Milk', false).with('Bread', false)
+    showEach('todos').in('list')
+    when('done').isChanged(change('done').of(theItem).to(theChoice))
+    when('note').isTyped(change('note').of(theItem).to(theText))
+  `)
+  const rows = [...window.document.querySelectorAll('li')]
+  const box = rows[1].querySelector('.done')
+  box.focus()
+  change(window, 'li:nth-of-type(2) .done', (field) => { field.checked = true })
+
+  assert.deepEqual([...window.the('todos').value].map((todo) => todo.done), [false, true])
+  assert.deepEqual([...window.document.querySelectorAll('li')], rows, 'no row was made again')
+  assert.equal(window.document.activeElement, box)
+  assert.equal(box.checked, true)
+
+  // A second change finds the item that the first change made.
+  change(window, 'li:nth-of-type(2) .done', (field) => { field.checked = false })
+  assert.equal(window.the('todos').value[1].done, false)
+  type(window, 'li:nth-of-type(1) .note', 'two bottles')
+  assert.equal(window.the('todos').value[0].note, 'two bottles')
+  assert.equal(rows[0].querySelector('.note').value, 'two bottles')
+  assert.match(
+    window.Plain.explain()[2],
+    /When "done" is changed, change done of the item of that row to the choice\./
+  )
+})
+
+test('change throws plain errors', async () => {
+  const window = page('<button>Go</button>')
+  const errors = pageErrors(window)
+  const messages = warnings(window)
+  run(window, `
+    remember('todos').asList()
+    when('Go').isClicked(change('done').of(theItem).to(true))
+    change('done').of(theItem)
+  `)
+  click(window, 'button')
+  assert.match(errors[0], /"theItem" only works for something inside a row of a list/)
+  assert.throws(() => window.change(5), /"change" needs the name of a part/)
+  await later(window)
+  assert.match(messages[0], /This line is not finished: change\("done"\)\.of\(theItem\) It needs \.to\(\.\.\.\) after it/)
+})
+
+// ---- Problems name their line ----
+
+test('a problem names the line of code it came from', () => {
+  const window = page('<p id="total"></p><button>Go</button><button>Double</button>')
+  const errors = []
+  window.addEventListener('error', (event) => {
+    errors.push(event.error)
+    event.preventDefault()
+  })
+  window.remember('count').startsAs(0)
+  window.remember('todos').asList()
+
+  // A problem while the line is set up.
+  const lineOf = (run) => {
+    try {
+      run()
+    } catch (error) {
+      return error.line
+    }
+  }
+  assert.equal(
+    lineOf(() => window.show('Total: ', window.the('count')).in('totl')),
+    'show("Total: ", the("count")).in("totl")'
+  )
+  assert.equal(lineOf(() => window.increase('cuont')), 'increase("cuont")')
+  assert.equal(
+    lineOf(() => window.remember('products').asListOf('name', 'price').with('Tea')),
+    'remember("products").asListOf("name", "price").with("Tea")'
+  )
+
+  // A problem later, on a click.
+  window.when('Go').isClicked(window.increase('todos'))
+  window.document.querySelectorAll('button')[0].click()
+  assert.equal(errors[0].line, 'when("Go").isClicked(increase("todos"))')
+})
+
+test('a click that breaks another line names that other line', () => {
+  const window = page('<p id="total"></p><button>Go</button>')
+  const errors = []
+  window.addEventListener('error', (event) => {
+    errors.push(event.error)
+    event.preventDefault()
+  })
+  run(window, `
+    remember('price').startsAs(2)
+    show(the('price').times(3)).in('total')
+    when('Go').isClicked(set('price').to('a lot'))
+  `)
+  click(window, 'button')
+  assert.equal(errors[0].message, 'I can\'t use "times" here, because price is text, not a number.')
+  assert.equal(errors[0].line, 'show(the("price").times(3)).in("total")')
+  assert.match(problemBoxText(window), /Look at this line:show\(the\("price"\)\.times\(3\)\)\.in\("total"\)/)
 })

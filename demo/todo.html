@@ -8,19 +8,24 @@
 </head>
 <body>
   <h1>Todo list</h1>
-  <p>A list that grows and shrinks. The list is still there after you reload the page.</p>
+  <p>Add a todo, tick it as done, remove it. The list is still there after you reload the page.</p>
 
   <textarea id="plain-code">
 remember('todos').asList().forever()
 
 when('todo-form').isSubmitted(add(theForm).to('todos'))
 when('Remove').isClicked(remove(theItem).from('todos'))
+when('done').isChanged(change('done').of(theItem).to(theChoice))
 
 showEach('todos').in('todo-list')
 show('Nothing to do.').onlyIf('todos').isEmpty()
 </textarea>
 
   <textarea id="html-code">
+<style>
+  li:has(.done:checked) .task { color: gray; text-decoration: line-through; }
+</style>
+
 <form id="todo-form">
   <input name="task" placeholder="What do you need to do?" required>
   <button>Add</button>
@@ -28,7 +33,10 @@ show('Nothing to do.').onlyIf('todos').isEmpty()
 
 <ul id="todo-list">
   <template>
-    <li><span class="task"></span> <button>Remove</button></li>
+    <li>
+      <label><input type="checkbox" class="done"> <span class="task"></span></label>
+      <button>Remove</button>
+    </li>
   </template>
 </ul>
 

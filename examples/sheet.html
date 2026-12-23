@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sheet - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Sheet</h1>
+  <p>A list that comes from a Google Sheet. This one is a sample sheet from Google. Put the link of your own sheet in its place.</p>
+
+  <textarea id="plain-code">
+remember('students').fromSheet('https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit')
+remember('search').startsAs('')
+
+when('search-field').isTyped(set('search').to(theText))
+
+showEach('students').thatContain(the('search')).sortedBy('student-name').in('student-list')
+
+show('Loading the sheet...').onlyIf('students').isLoading()
+show('The sheet did not load.').onlyIf('students').hasFailed()
+</textarea>
+
+  <textarea id="html-code">
+&lt;style>
+  input { width: 100%; padding: 8px 10px; margin-bottom: 10px; box-sizing: border-box; }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; }
+  .major { color: gray; margin-left: auto; }
+&lt;/style>
+
+&lt;input id="search-field" placeholder="Search a name or a major">
+
+&lt;p>Loading the sheet...&lt;/p>
+&lt;p>The sheet did not load.&lt;/p>
+
+&lt;ul id="student-list">
+  &lt;template>
+    &lt;li>
+      &lt;b class="student-name">&lt;/b>
+      &lt;span class="major">&lt;/span>
+    &lt;/li>
+  &lt;/template>
+&lt;/ul>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

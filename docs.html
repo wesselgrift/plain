@@ -73,6 +73,7 @@
   .with('Cake', 4)</pre><p>Remembers a list of items with named parts. Each <code>.with(...)</code> adds one item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').asList().forever()</pre><p><code>.forever()</code> keeps the value after the page reloads. It also works after <code>startsAs</code> and <code>asListOf</code>. The value stays in this browser only.</p></div>
 <div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list, or one item, that Plain loads from a web address.</p></div>
+<div class="entry"><pre data-code="plain">remember('prices').fromSheet('https://docs.google.com/spreadsheets/d/.../edit')</pre><p>Remembers a list that Plain loads from a Google Sheet. Each row becomes one item. The first row holds the names of the parts.</p></div>
 <div class="entry"><pre data-code="plain">remember('weather').from(address).take('current')</pre><p>Takes one named part out of the answer. Use it when the server wraps the data, as in <code>{ "current": { ... } }</code>. For a list, it takes that part of each item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON.</p></div>
 <div class="entry"><pre data-code="plain">remember('left').as(countOf('todos').where('done').is(false))</pre><p>Gives a name to a value that follows other values. It stays up to date. You cannot set it yourself.</p></div>
@@ -88,6 +89,9 @@ show('The books did not load.').onlyIf('books').hasFailed()</pre>
       </section>
 
       <section id="values">
+<h3>A list from a Google Sheet</h3>
+<ol><li>Put a name above each column in the first row, such as <code>name</code> and <code>price</code>.</li><li>In the sheet, click Share and choose "Anyone with the link".</li><li>Copy the link from the address bar, and put it in <code>fromSheet</code>.</li></ol>
+<ul><li>A name such as "Unit price" becomes the part <code>unit-price</code>: small letters, with a <code>-</code> for each space.</li><li>For another tab, open that tab first and then copy the link.</li><li>Plain only reads the sheet. It cannot change it.</li><li>Everyone who has the link can read the whole sheet. Do not put private data in it.</li><li>The page gets the data when it opens. After a change in the sheet, load the page again.</li><li>The tests <code>isLoading</code> and <code>hasFailed</code> work.</li></ul>
 <h2>Values and math</h2>
 <p>These words stand for a value. Use them in a place where you could also write a text or a number.</p>
 <div class="card entries">

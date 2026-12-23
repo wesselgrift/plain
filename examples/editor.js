@@ -187,6 +187,7 @@
     ['cards', 'Cards', 'One card, used as a tag in the HTML and as a row in a list.'],
     ['profile', 'Profile', 'One card that fills itself with one item from a server.'],
     ['weather', 'Weather', 'A list of cities in the code, with live weather for each one.'],
+    ['sheet', 'Sheet', 'A list that comes from a Google Sheet.'],
     ['pages', 'Pages', 'Three pages in one file, with links and the back button.'],
   ]
 

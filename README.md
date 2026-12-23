@@ -139,6 +139,7 @@ Each page shows the code next to the result. You can change the code on the page
 | [Cards](examples/cards.html) | One card, used as a tag in the HTML and as a row in a list. |
 | [Profile](examples/profile.html) | One card that fills itself with one item from a server. |
 | [Weather](examples/weather.html) | A list of cities in the code, with live weather for each one. |
+| [Sheet](examples/sheet.html) | A list that comes from a Google Sheet. |
 | [Pages](examples/pages.html) | Three pages in one file, with links and the back button. |
 
 ## All the words
@@ -155,6 +156,7 @@ The same list is in [docs.html](docs.html), as a page with a table of contents.
 | `remember('products').asListOf('name', 'price')` | Remembers a list of items with named parts. Add each item with `.with(...)`. |
 | `remember('todos').asList().forever()` | Add `.forever()` to keep the value after the page reloads. |
 | `remember('books').from('books.json')` | Remembers a list that Plain loads from a web address. |
+| `remember('prices').fromSheet('https://docs.google.com/spreadsheets/d/.../edit')` | Remembers a list that Plain loads from a Google Sheet. The first row holds the names of the parts. Share the sheet with "Anyone with the link". |
 | `remember('weather').from(address).take('current')` | Takes one named part out of the answer of the server. |
 | `remember('todos').from('/api/todos').andSaveChanges()` | Loads the list, and sends it back to that address after each change. |
 | `remember('left').as(countOf('todos'))` | Gives a name to a value that follows other values. |

@@ -48,6 +48,7 @@ remember('products').asListOf('name', 'price')     // a list of items with named
 remember('todos').asList().forever()               // still there after a reload
 remember('books').from('books.json')               // JSON from a web address: a list or one item
 remember('weather').from('weather.json').take('current')   // one named part of the answer
+remember('prices').fromSheet('https://docs.google.com/spreadsheets/d/SHEET_ID/edit')   // a list from a Google Sheet
 remember('todos').from('/api/todos').andSaveChanges()      // sends the whole value back with PUT after each change
 remember('left').as(countOf('todos'))              // a name for a value that follows other values
 ```
@@ -55,6 +56,8 @@ remember('left').as(countOf('todos'))              // a name for a value that fo
 - A value from `.as(...)` cannot be changed with `set`, `increase` or the other actions.
 - A value from `.from(...)` is an empty list until the data arrives.
 - `.from(...)` does not work on a page that is opened from the disk. The page needs a web server.
+- `.fromSheet(...)` takes the link from the address bar of the sheet. The sheet must be shared with "Anyone with the link". The first row holds the part names. "Unit price" becomes the part `unit-price`. Plain only reads the sheet.
+- `isLoading()` and `hasFailed()` also work for `.fromSheet(...)`.
 
 ## Values
 
@@ -302,5 +305,5 @@ On `Plain`: `Plain.explain()`, `Plain.hideProblems()`, `Plain.withoutGlobalNames
 ## More
 
 - [Docs](docs.html): each word with a longer description.
-- [Examples](examples/index.html): 22 small pages, each with code that you can change.
+- [Examples](examples/index.html): 23 small pages, each with code that you can change.
 - [plain.js](plain.js): the library.

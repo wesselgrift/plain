@@ -747,6 +747,7 @@ for (const file of fs.readdirSync(demoFolder).filter((name) => name.endsWith('.h
     // An example that loads data gets it from the demo folder.
     window.fetch = async (address) => ({
       ok: true,
+      text: async () => sheetAnswer([['Student Name', 'Major'], ['Ann', 'Art'], ['Ben', 'Math']]),
       json: async () =>
         address.startsWith('https://api.open-meteo.com/')
           ? { current: { temperature_2m: 10.7, wind_speed_10m: 28.1 } }
@@ -1906,4 +1907,86 @@ test('the single lines in llms.txt are real Plain', async () => {
   assert.deepEqual(texts(window, '#products .name'), ['Cake', 'Coffee'])
   assert.deepEqual(errors, [])
   assert.equal(problemBoxText(window), '')
+})
+
+// ---- fromSheet ----
+
+// The answer of Google for a sheet: JSON with a line of code around it.
+function sheetAnswer(rows, types = {}) {
+  const [labels, ...data] = rows
+  const table = {
+    cols: labels.map((label, index) => ({ label, type: types[index] || 'string' })),
+    rows: data.map((row) => ({ c: row.map((v) => (v === null ? null : typeof v === 'object' ? v : { v })) })),
+  }
+  return `/*O_o*/\ngoogle.visualization.Query.setResponse(${JSON.stringify({ status: 'ok', table })});`
+}
+
+test('fromSheet loads a Google Sheet as a list of items', async () => {
+  const window = page(`
+    <ul id="list"><template><li><b class="name"></b> <i class="unit-price"></i></li></template></ul>
+    <p id="sum"></p><p id="wait">wait</p>
+  `)
+  const messages = warnings(window)
+  const asked = []
+  window.fetch = async (address) => {
+    asked.push(address)
+    return {
+      ok: true,
+      text: async () =>
+        sheetAnswer(
+          [
+            ['Name', ' Unit price (€) ', '', 'Since'],
+            ['Coffee', 3, 'note', { v: 'Date(2024,0,5)', f: '5-1-2024' }],
+            [null, null, null, null],
+            ['Cake', 4.5, null, null],
+          ],
+          { 1: 'number', 3: 'date' }
+        ),
+    }
+  }
+  run(window, `
+    remember('products').fromSheet('https://docs.google.com/spreadsheets/d/abc-123_X/edit?usp=sharing#gid=42')
+    showEach('products').in('list')
+    show(total('unit-price').of('products')).in('sum')
+    show('wait').onlyIf('products').isLoading()
+  `)
+  assert.equal(isShown(window, '#wait'), true)
+  await later(window, 5)
+  assert.deepEqual(asked, ['https://docs.google.com/spreadsheets/d/abc-123_X/gviz/tq?tqx=out:json&headers=1&gid=42'])
+  assert.deepEqual(
+    [...window.the('products').value].map((item) => ({ ...item })),
+    [
+      { name: 'Coffee', 'unit-price': 3, since: '5-1-2024' },
+      { name: 'Cake', 'unit-price': 4.5, since: '' },
+    ]
+  )
+  assert.deepEqual(texts(window, '#list .name'), ['Coffee', 'Cake'])
+  assert.equal(text(window, '#sum'), '7.5')
+  assert.equal(isShown(window, '#wait'), false)
+  assert.deepEqual(messages, [])
+  assert.equal(window.Plain.explain()[0], 'Remember products. Load it from a Google Sheet.')
+})
+
+test('fromSheet says what to do when the sheet does not load', async () => {
+  const window = page('<p id="bad">bad</p><p id="bad2">bad</p>')
+  const messages = warnings(window)
+  const sheet = 'https://docs.google.com/spreadsheets/d/'
+  window.fetch = async (address) =>
+    address.includes('/private/')
+      ? { ok: true, text: async () => '<html>Sign in</html>' }
+      : { ok: true, text: async () => sheetAnswer([['', ''], ['a', 'b']]) }
+  run(window, `
+    remember('private').fromSheet('${sheet}private/edit')
+    remember('unnamed').fromSheet('${sheet}unnamed/edit')
+    show('bad').onlyIf('private').hasFailed()
+    show('bad2').onlyIf('unnamed').hasFailed()
+  `)
+  await later(window, 5)
+  assert.match(messages[0], /I can't load "private" from the Google Sheet\. In the sheet, click Share and choose "Anyone with the link"/)
+  assert.match(problemBoxText(window), /The Google Sheet for "unnamed" has no names in its first row/)
+  assert.equal(isShown(window, '#bad'), true)
+  assert.equal(isShown(window, '#bad2'), true)
+  assert.throws(() => window.remember('a').fromSheet('prices.json'), /"fromSheet" needs the link of a Google Sheet/)
+  assert.throws(() => window.remember('b').fromSheet(5), /"fromSheet" needs the link of a Google Sheet/)
+  assert.throws(() => window.remember('c').fromSheet(`${sheet}e/2PACX-1v/pubhtml`), /"Publish to the web" link/)
 })

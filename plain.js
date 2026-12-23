@@ -658,6 +658,77 @@
           },
         }
       },
+      // A list that Plain loads from a Google Sheet that anyone with the link can view.
+      // The first row of the sheet holds the names of the parts.
+      fromSheet(link) {
+        const id = typeof link === 'string' ? link.match(/\/spreadsheets\/d\/([\w-]+)/) : null
+        if (!id) {
+          throw problem(
+            `"fromSheet" needs the link of a Google Sheet, like "https://docs.google.com/spreadsheets/d/.../edit", but I got ${describeType(link)}. ` +
+              'Copy the link from the address bar while the sheet is open.'
+          )
+        }
+        if (id[1] === 'e') {
+          throw problem(
+            'This is a "Publish to the web" link, and I can\'t read that kind. ' +
+              'Copy the link from the address bar while the sheet is open.'
+          )
+        }
+        // The link of a tab ends with its number: #gid=123.
+        const tab = link.match(/[#&?]gid=(\d+)/)
+        const address =
+          `https://docs.google.com/spreadsheets/d/${id[1]}/gviz/tq?tqx=out:json&headers=1` +
+          (tab ? `&gid=${tab[1]}` : '')
+        const remembered = start([])
+        const status = makeValue('loading')
+        statuses.set(remembered, status)
+        addSentence(`Remember ${name}. Load it from a Google Sheet.`)
+        const line = currentLine
+        new Promise((resolve) => resolve(fetch(address)))
+          .then((response) => (response.ok ? response.text() : Promise.reject()))
+          .then(
+            // The answer is JSON with a line of code around it.
+            (text) => JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).table,
+            () => null
+          )
+          .catch(() => null)
+          .then((table) => {
+            if (!table) {
+              status.set('failed')
+              return inLine(line, () =>
+                warn(
+                  `I can't load "${name}" from the Google Sheet. In the sheet, click Share and choose "Anyone with the link". ` +
+                    'Also check the link and your internet connection.'
+                )
+              )
+            }
+            // "Student Name" in the first row becomes the part "student-name".
+            const parts = table.cols.map((column) =>
+              column.label.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+            )
+            if (parts.every((part) => part === '')) {
+              status.set('failed')
+              return showOnPage(
+                `The Google Sheet for "${name}" has no names in its first row. Put a name above each column, such as "name" and "price".`,
+                undefined,
+                line
+              )
+            }
+            const items = []
+            for (const row of table.rows) {
+              const item = {}
+              row.c.forEach((cell, index) => {
+                if (parts[index] === '') return
+                // A date comes as code. Its written form is what the sheet shows.
+                const isDate = /^(date|datetime|timeofday)$/.test(table.cols[index].type)
+                item[parts[index]] = !cell || cell.v === null ? '' : isDate ? cell.f : cell.v
+              })
+              if (Object.values(item).some((value) => value !== '')) items.push(item)
+            }
+            status.set('ready')
+            remembered.set(items)
+          })
+      },
       // A list of texts or numbers. Without items, the list starts empty.
       asList(...items) {
         const remembered = start(items)

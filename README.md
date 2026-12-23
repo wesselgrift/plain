@@ -132,6 +132,7 @@ Each page shows the code next to the result. You can change the code on the page
 | [Tickets](demo/tickets.html) | Plain does the math. |
 | [Order](demo/order.html) | A menu and a checkbox. |
 | [Hint](demo/hint.html) | Something that shows while the mouse is over a button. |
+| [Books](demo/books.html) | A list that comes from a file on a server. |
 
 ## All the words
 
@@ -144,9 +145,13 @@ Each page shows the code next to the result. You can change the code on the page
 | `remember('fruits').asList('Apple', 'Banana')` | Remembers a list that starts with these items. |
 | `remember('products').asListOf('name', 'price')` | Remembers a list of items with named parts. Add each item with `.with(...)`. |
 | `remember('todos').asList().forever()` | Add `.forever()` to keep the value after the page reloads. |
+| `remember('books').from('books.json')` | Remembers a list that Plain loads from a web address. |
 | `the('count')` | Stands for the value, in a place where you could also write text. |
 | `countOf('todos')` | Stands for the number of items in a list, or the number of letters in a text. |
+| `countOf('todos').where('done').is(true)` | Stands for the number of items that pass a test on one named part. |
 | `total('price').of('cart')` | Stands for the sum of one named part of each item in a list. |
+
+A list from a web address starts empty. Plain fills it when the data arrives. The data must be JSON, and a page that you open from your disk cannot load it. Put the page on a web server.
 
 ### Math
 
@@ -185,9 +190,24 @@ For `whenKey`, use the name on the key: `'Enter'`, `'Escape'`, `'Space'`, `'Left
 | --- | --- |
 | `every(1).second(increase('seconds'))` | each second. |
 | `every(5).seconds(...).onlyIf('clock').is('running')` | every 5 seconds, but only while the test is true. |
+| `after(3).seconds(set('note').to(''))` | once, 3 seconds after the page opens. |
 | `choose('tab').from('Home', 'Prices', 'Contact')` | when someone clicks one of these buttons. It sets `tab` to the text of that button. |
 
 `choose` also gives the chosen button the class `chosen`, so your CSS can make it stand out.
+
+`after` also works as an action. This shows a note for 2 seconds after a click:
+
+```js
+when('Save').isClicked(set('note').to('Saved'), after(2).seconds(set('note').to('')))
+```
+
+A line that says when can end with a test. The actions then run only while the test is true:
+
+```js
+when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)
+```
+
+Plain has no "if" and no "else". For the other case, write a second line with the opposite test.
 
 ### What must happen
 
@@ -199,6 +219,9 @@ For `whenKey`, use the name on the key: `'Enter'`, `'Escape'`, `'Space'`, `'Left
 | `add('Milk').to('todos')` | Adds an item to a list. |
 | `remove(theItem).from('todos')` | Removes an item from a list. |
 | `change('done').of(theItem).to(true)` | Changes one named part of an item in a list. |
+| `change('done').ofEach('todos').to(true)` | Changes that part of each item in the list. |
+| `remove(each).from('todos').where('done').is(true)` | Removes each item that passes the test. |
+| `empty('todos')` | Makes a list or a text empty. |
 
 These words stand for details of what happened:
 
@@ -224,6 +247,10 @@ show('Hello ', the('name')).in('greeting')
 | `show('Reset').onlyIf('count').isMoreThan(0)` | Shows the element only when the test is true. |
 | `showEach('todos').in('todo-list')` | Shows one row per item. |
 | `showEach('fruits').thatContain(the('search')).in('fruit-list')` | Shows only the items with that text in them. |
+| `showEach('todos').where('done').is(false).in('todo-list')` | Shows only the items that pass a test on one named part. |
+| `showEach('products').sortedBy('price').in('product-list')` | Shows the items in order of one named part. |
+| `showEach('fruits').sorted().in('fruit-list')` | Shows a list of texts or numbers in order. |
+| `showEach('todos').reversed().in('todo-list')` | Shows the last item first. Add it after `sortedBy` to sort from high to low. |
 | `mark('room').as('dark').onlyIf('light').is('off')` | Gives the element the class `dark` only when the test is true. |
 
 After `onlyIf('count')` you can write:
@@ -236,6 +263,18 @@ After `onlyIf('count')` you can write:
 | `.isLessThan(5)` | the value is less than 5. |
 | `.isEmpty()` | the list or text is empty. |
 | `.isNotEmpty()` | the list or text is not empty. |
+| `.isLoading()` | the list from a web address is not there yet. |
+| `.hasFailed()` | the list from a web address did not load. |
+
+A test can have more parts. Join them with `.and(...)` or `.or(...)`:
+
+```js
+show('Sign up').onlyIf('name').isNotEmpty().and('agree').is(true)
+```
+
+Plain reads the parts from left to right. Use only `and` or only `or` in one line, so the line reads in one way.
+
+After `where('done')` you can write `.is`, `.isNot`, `.isMoreThan` and `.isLessThan`.
 
 `mark` changes how something looks. You write the look in the CSS of your page, for example `.dark { background: black; }`.
 
@@ -323,7 +362,7 @@ show('warning').onlyIf(() => the('count').value > 10 && the('name').value === ''
 - `showEach` takes a function that returns a list, for example a filtered list.
 - `showEach('todos').as((todo) => ({ '.task': todo.title })).in('todo-list')` says yourself which text goes where. If `as` returns text, that text fills the row.
 - A CSS selector such as `'#menu li'` works as a name.
-- Plain adds 22 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
+- Plain adds 25 global names, such as `set`, `add` and `show`. If another script needs one of them, call `const plain = Plain.withoutGlobalNames()`. Plain then gives the names back, and you write `plain.set(...)`.
 - Change a value with Plain's words. If you change `.value` yourself, for example with `the('todos').value.push(...)`, the page does not update.
 
 ## Work on Plain itself

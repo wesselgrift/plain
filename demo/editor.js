@@ -27,7 +27,7 @@
       /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")/, // 3 text
       /\b(\d+(?:\.\d+)?)\b/, // 4 number
       /\b(const|let|function|return|if|else|for|of|new|true|false|null|undefined)\b/, // 5 keyword
-      /(?<!\.)\b((?:remember|when|showEach|show|increase|decrease|set|add|remove|change|the|theField|countOf|total|mark|choose|every|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm)\b/, // 6 a Plain word
+      /(?<!\.)\b((?:remember|when|showEach|show|increase|decrease|set|add|remove|empty|change|the|theField|countOf|total|mark|choose|every|after|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm|each)\b/, // 6 a Plain word
       /(?<=\.)([A-Za-z_]\w*)/, // 7 a word after a dot
       /(=>)/, // 8 arrow
     ]
@@ -182,16 +182,69 @@
     ['tickets', 'Tickets'],
     ['order', 'Order'],
     ['hint', 'Hint'],
+    ['books', 'Books'],
   ]
 
-  // An example file holds only a title, an intro and two fields.
+  // The start page lies one folder above the examples.
+  const isStartPage = document.body.dataset.page === 'start'
+  const demoFolder = isStartPage ? 'demo/' : ''
+  const startPage = isStartPage ? 'index.html' : '../index.html'
+  const plainFile = isStartPage ? 'plain.js' : '../plain.js'
+
+  // The examples show the code above the read-back and the HTML, next to the result.
+  const exampleLayout = `
+    <div class="columns">
+      <div class="code-column">
+        <section class="card">
+          <div class="card-title">Plain code</div>
+          <div class="editor" data-field="plain-code"></div>
+        </section>
+        <section class="card">
+          <div class="card-title">What Plain understands</div>
+          <ol id="read-back"></ol>
+        </section>
+        <section class="card">
+          <div class="card-title">HTML</div>
+          <div class="editor" data-field="html-code"></div>
+        </section>
+      </div>
+      <section class="card result-column">
+        <div class="card-title">Result <button id="start-again" hidden>Start again</button></div>
+        <iframe id="result" title="Result"></iframe>
+      </section>
+    </div>
+  `
+
+  // The start page shows the three steps side by side: code, English, result.
+  const startLayout = `
+    <div class="columns start-columns">
+      <section class="card">
+        <div class="card-title">You write this</div>
+        <div class="editor" data-field="plain-code"></div>
+      </section>
+      <section class="card">
+        <div class="card-title">Plain reads it as</div>
+        <ol id="read-back"></ol>
+      </section>
+      <section class="card">
+        <div class="card-title">You get this <button id="start-again" hidden>Start again</button></div>
+        <iframe id="result" title="Result"></iframe>
+      </section>
+    </div>
+    <section class="card html-card">
+      <div class="card-title">The HTML of this page</div>
+      <div class="editor" data-field="html-code"></div>
+    </section>
+  `
+
+  // A page file holds only a title, an intro and two fields.
   // This builds the rest of the page around them.
   function buildPage() {
     const currentFile = location.pathname.split('/').pop()
     const links = examples
       .map(([file, name]) => {
-        const current = currentFile === `${file}.html` ? ' aria-current="page"' : ''
-        return `<a href="${file}.html"${current}>${name}</a>`
+        const current = !isStartPage && currentFile === `${file}.html` ? ' aria-current="page"' : ''
+        return `<a href="${demoFolder}${file}.html"${current}>${name}</a>`
       })
       .join('')
 
@@ -199,30 +252,11 @@
     page.className = 'page'
     page.innerHTML = `
       <header class="top">
-        <a class="logo" href="counter.html">Plain</a>
+        <a class="logo" href="${startPage}">Plain</a>
         <nav class="demos" aria-label="Examples">${links}</nav>
       </header>
       <div class="intro"></div>
-      <div class="columns">
-        <div class="code-column">
-          <section class="card">
-            <div class="card-title">Plain code</div>
-            <div class="editor" data-field="plain-code"></div>
-          </section>
-          <section class="card">
-            <div class="card-title">What Plain understands</div>
-            <ol id="read-back"></ol>
-          </section>
-          <section class="card">
-            <div class="card-title">HTML</div>
-            <div class="editor" data-field="html-code"></div>
-          </section>
-        </div>
-        <section class="card result-column">
-          <div class="card-title">Result <button id="start-again" hidden>Start again</button></div>
-          <iframe id="result" title="Result"></iframe>
-        </section>
-      </div>
+      ${isStartPage ? startLayout : exampleLayout}
     `
     page.querySelector('.intro').append(...document.querySelectorAll('body > h1, body > p'))
     for (const slot of page.querySelectorAll('.editor')) {
@@ -233,6 +267,10 @@
       slot.append(field)
     }
     document.body.prepend(page)
+    // Code that is only shown, not run, gets the same colors.
+    for (const code of document.querySelectorAll('pre[data-code]')) {
+      code.innerHTML = (code.dataset.code === 'html' ? colorHtml : colorScript)(code.textContent)
+    }
     document.body.classList.add('ready')
   }
 
@@ -259,7 +297,7 @@
       `<!doctype html><style>${resultStyle}</style><body>` +
       htmlEditor.code +
       `<script>${showOtherErrors}<\/script>` +
-      '<script src="../plain.js"><\/script>' +
+      `<script src="${plainFile}"><\/script>` +
       `<script>${plainEditor.code}<\/script>` +
       `<script>${sendReadBack}<\/script>`
     startAgain.hidden = !plainEditor.isChanged && !htmlEditor.isChanged

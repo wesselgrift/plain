@@ -8,7 +8,7 @@
 </head>
 <body>
   <h1>Shopping cart</h1>
-  <p>Two lists. A click moves a product to the cart, and Plain adds up the prices.</p>
+  <p>Two lists. The products are sorted by price. A click moves one to the cart, and Plain adds up the prices.</p>
 
   <textarea id="plain-code">
 remember('products').asListOf('name', 'price')
@@ -18,7 +18,7 @@ remember('products').asListOf('name', 'price')
 
 remember('cart').asList()
 
-showEach('products').in('product-list')
+showEach('products').sortedBy('price').in('product-list')
 when('Add to cart').isClicked(add(theItem).to('cart'))
 
 showEach('cart').in('cart-list')

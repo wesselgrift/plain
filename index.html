@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plain - make a web page do things, in sentences</title>
+  <link rel="stylesheet" href="demo/editor.css">
+</head>
+<body data-page="start">
+  <h1>Make a web page do things. Write it in sentences.</h1>
+  <p>Plain is one small file. You describe what the page does, and Plain reads it back to you in English. Change the code below and see.</p>
+
+  <textarea id="plain-code">
+remember('count').startsAs(0)
+
+when('Add one').isClicked(increase('count'))
+show('Clicks: ', the('count')).in('total')
+</textarea>
+
+  <textarea id="html-code">
+<button>Add one</button>
+<p id="total"></p>
+</textarea>
+
+  <main class="more">
+    <h2>Start in 3 steps</h2>
+    <ol>
+      <li><a href="plain.js" download>Download plain.js</a> and put it next to your page.</li>
+      <li>Add it at the end of your page.</li>
+      <li>Write your sentences under it.</li>
+    </ol>
+    <pre data-code="html">&lt;button>Add one&lt;/button>
+&lt;p id="total">&lt;/p>
+
+&lt;script src="plain.js">&lt;/script>
+&lt;script>
+  remember('count').startsAs(0)
+
+  when('Add one').isClicked(increase('count'))
+  show('Clicks: ', the('count')).in('total')
+&lt;/script></pre>
+    <p>There is nothing to install. You name an element by the text on it, or by its id.</p>
+
+    <h2>More things you can say</h2>
+    <div class="sayings">
+      <section class="card">
+        <pre data-code="plain">remember('todos').asList().forever()</pre>
+        <p>Remember todos as a list. It starts empty. Keep it after the page reloads.</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">when('todo-form').isSubmitted(add(theForm).to('todos'))</pre>
+        <p>When the form "todo-form" is sent, add the form to todos. Then empty the form.</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">showEach('products').sortedBy('price').in('product-list')</pre>
+        <p>Show each item of products, sorted by price, in "product-list".</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">show('Reset').onlyIf('count').isMoreThan(0)</pre>
+        <p>Show "Reset" only if count is more than 0.</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">whenKey('Escape').isPressed(set('box').to('closed'))</pre>
+        <p>When the key "Escape" is pressed, set box to "closed".</p>
+      </section>
+      <section class="card">
+        <pre data-code="plain">remember('books').from('books.json')</pre>
+        <p>Remember books. Load it from "books.json".</p>
+      </section>
+    </div>
+    <p>Each example in the bar at the top is a page that you can change and run.</p>
+
+    <h2>Mistakes in plain words</h2>
+    <p>A typing mistake does not fail in silence. Plain shows a box on your page that says what is wrong, and which line has the problem.</p>
+    <div class="problem-example">
+      <b>Plain found a problem</b>
+      I can't find "totl" on this page. Did you mean "total"?
+    </div>
+  </main>
+
+  <script src="demo/editor.js"></script>
+</body>
+</html>

@@ -280,3 +280,102 @@ h1 {
   color: var(--muted);
   font-size: 13px;
 }
+
+/* ---- The start page ---- */
+
+.start-columns {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+
+.start-columns #result {
+  height: 190px;
+}
+
+.html-card {
+  margin-top: 24px;
+}
+
+.more {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px 80px;
+}
+
+.more h2 {
+  margin: 56px 0 6px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.more > p,
+.more li {
+  max-width: 40em;
+  color: var(--muted);
+  font-size: 17px;
+}
+
+.more ol {
+  padding-left: 22px;
+}
+
+.more a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.more pre {
+  margin: 16px 0 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  font: 13.5px/1.7 var(--mono);
+  overflow-x: auto;
+}
+
+.sayings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.sayings pre {
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.sayings p {
+  margin: 0;
+  padding: 12px 18px 14px;
+  font-size: 15px;
+}
+
+.problem-example {
+  max-width: 40em;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: 1px solid #f3c7b6;
+  border-radius: 12px;
+  background: #fdf1ec;
+  color: #7a2606;
+  font-size: 15px;
+}
+
+.problem-example b {
+  display: block;
+}
+
+@media (max-width: 860px) {
+  .start-columns,
+  .sayings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .more {
+    padding: 0 28px 56px;
+  }
+}

@@ -8,12 +8,19 @@
 </head>
 <body>
   <h1>Guestbook</h1>
-  <p>A form with two fields. Each message becomes a row with both parts.</p>
+  <p>A form with two fields. Each message becomes a row with both parts. A thank-you shows for 2 seconds.</p>
 
   <textarea id="plain-code">
 remember('messages').asList()
+remember('thanks').startsAs('hidden')
 
-when('message-form').isSubmitted(add(theForm).to('messages'))
+when('message-form').isSubmitted(
+  add(theForm).to('messages'),
+  set('thanks').to('shown'),
+  after(2).seconds(set('thanks').to('hidden'))
+)
+
+show('Thank you!').onlyIf('thanks').is('shown')
 
 showEach('messages').in('message-list')
 show('Messages: ', countOf('messages')).in('count')
@@ -26,6 +33,7 @@ show('Messages: ', countOf('messages')).in('count')
   <button>Post</button>
 </form>
 
+<p>Thank you!</p>
 <p id="count"></p>
 
 <ul id="message-list">

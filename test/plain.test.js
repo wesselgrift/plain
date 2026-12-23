@@ -744,8 +744,13 @@ for (const file of fs.readdirSync(demoFolder).filter((name) => name.endsWith('.h
     const example = new JSDOM(fs.readFileSync(path.join(demoFolder, file), 'utf8')).window.document
     const window = page(example.querySelector('#html-code').value)
     const messages = warnings(window)
+    // An example that loads data gets it from the demo folder.
+    window.fetch = async (address) => ({
+      ok: true,
+      json: async () => JSON.parse(fs.readFileSync(path.join(demoFolder, address), 'utf8')),
+    })
     run(window, example.querySelector('#plain-code').value)
-    await later(window) // Plain warns about unfinished lines a moment later
+    await later(window, 5) // Plain warns about unfinished lines a moment later
     assert.deepEqual(messages, [])
     assert.ok(window.Plain.explain().length > 0)
     window.close() // stops the timers of the example
@@ -848,7 +853,7 @@ test('a line that is not finished gives a warning', async () => {
   assert.deepEqual(messages, [], 'the check comes after the script')
   await later(window)
   assert.deepEqual(messages, [
-    'This line is not finished: remember("name") It needs .startsAs(...) or .asList() after it.',
+    'This line is not finished: remember("name") It needs .startsAs(...), .asList() or .from(...) after it.',
     'This line is not finished: when("Go") It needs .isClicked(...), .isTyped(...) or another word that starts with "is" after it.',
     'This line is not finished: show("Hello") It needs .in(...) or .onlyIf(...) after it.',
     'This line is not finished: show("a").onlyIf("count") It needs a test such as .is(...), .isMoreThan(...) or .isEmpty() after it.',
@@ -1236,4 +1241,253 @@ test('a click that breaks another line names that other line', () => {
   assert.equal(errors[0].message, 'I can\'t use "times" here, because price is text, not a number.')
   assert.equal(errors[0].line, 'show(the("price").times(3)).in("total")')
   assert.match(problemBoxText(window), /Look at this line:show\(the\("price"\)\.times\(3\)\)\.in\("total"\)/)
+})
+
+// ---- Server data ----
+
+// Makes `fetch` on the page answer with this data. `finish` lets the answer arrive.
+function fakeFetch(window, answer) {
+  let finish
+  const asked = []
+  window.fetch = (address) => {
+    asked.push(address)
+    return new Promise((resolve, reject) => {
+      finish = () => (answer.fails ? reject(new Error('offline')) : resolve(answer))
+    })
+  }
+  return { asked, finish: () => finish() }
+}
+
+const loadingPage = '<ul id="list"></ul><p id="wait">Loading...</p><p id="bad">It failed.</p>'
+const loadingCode = `
+  remember('books').from('books.json')
+  showEach('books').in('list')
+  show('wait').onlyIf('books').isLoading()
+  show('bad').onlyIf('books').hasFailed()
+`
+
+test('remember().from() loads a list and says that it is loading', async () => {
+  const window = page(loadingPage)
+  const server = fakeFetch(window, { ok: true, json: async () => ['Dune', 'Emma'] })
+  run(window, loadingCode)
+  assert.deepEqual(server.asked, ['books.json'])
+  assert.deepEqual([isShown(window, '#wait'), isShown(window, '#bad')], [true, false])
+  assert.deepEqual(texts(window, 'li'), [])
+
+  server.finish()
+  await later(window, 5)
+  assert.deepEqual(texts(window, 'li'), ['Dune', 'Emma'])
+  assert.deepEqual([isShown(window, '#wait'), isShown(window, '#bad')], [false, false])
+  assert.deepEqual([...window.Plain.explain()].slice(0, 3), [
+    'Remember books. Load it from "books.json".',
+    'Show each item of books in "list".',
+    'Show "wait" only if books is loading.',
+  ])
+})
+
+test('remember().from() says so when the data does not load', async () => {
+  for (const answer of [{ ok: false }, { fails: true }]) {
+    const window = page(loadingPage)
+    const messages = warnings(window)
+    const server = fakeFetch(window, answer)
+    run(window, loadingCode)
+    server.finish()
+    await later(window, 5)
+    assert.deepEqual([isShown(window, '#wait'), isShown(window, '#bad')], [false, true])
+    assert.match(messages[0], /I can't load "books" from "books.json"\. Check the address/)
+    assert.match(problemBoxText(window), /Look at this line:remember\("books"\)\.from\("books\.json"\)/)
+  }
+  const window = page('')
+  assert.throws(() => window.remember('books').from(5), /"from" needs a web address/)
+})
+
+// ---- where, sorting ----
+
+const todosCode = `
+  remember('todos').asListOf('task', 'done', 'minutes')
+    .with('Milk', true, 5).with('Bread', false, 20).with('Apples', false, 10)
+`
+
+test('countOf().where() counts the items that pass a test', () => {
+  const window = page('<p id="left"></p><ul id="list"><template><li><b class="task"></b></li></template></ul>')
+  run(window, todosCode + `
+    show(countOf('todos').where('done').is(true), ' of ', countOf('todos'), ' done').in('left')
+    showEach('todos').where('minutes').isMoreThan(5).in('list')
+  `)
+  assert.equal(text(window, '#left'), '1 of 3 done')
+  assert.deepEqual(texts(window, 'li'), ['Bread', 'Apples'])
+
+  window.the('todos').change(window.the('todos').value[1], { done: true, minutes: 1 })
+  assert.equal(text(window, '#left'), '2 of 3 done')
+  assert.deepEqual(texts(window, 'li'), ['Apples'])
+
+  // An item without the part counts as false.
+  window.the('todos').add({ task: 'Tea' })
+  assert.equal(window.countOf('todos').where('done').is(false).value, 2)
+  assert.deepEqual([...window.Plain.explain()].slice(1), [
+    'Show the number of todos where done is true, " of ", the number of todos and " done" in "left".',
+    'Show each item of todos where minutes is more than 5 in "list".',
+  ])
+  assert.throws(() => window.countOf('todos').where(5), /"where" needs the name of a part/)
+})
+
+test('showEach can sort and reverse a list', () => {
+  const window = page(`
+    <ul id="a"><template><li><b class="task"></b></li></template></ul>
+    <ul id="b"><template><li><b class="task"></b></li></template></ul>
+    <ul id="c"></ul>
+  `)
+  run(window, todosCode + `
+    remember('words').asList('pear', 'Apple', 'fig')
+    showEach('todos').sortedBy('minutes').in('a')
+    showEach('todos').sortedBy('task').reversed().in('b')
+    showEach('words').sorted().in('c')
+  `)
+  assert.deepEqual(texts(window, '#a li'), ['Milk', 'Apples', 'Bread'])
+  assert.deepEqual(texts(window, '#b li'), ['Milk', 'Bread', 'Apples'])
+  assert.deepEqual(texts(window, '#c li'), ['Apple', 'fig', 'pear'])
+  assert.deepEqual([...window.the('words').value], ['pear', 'Apple', 'fig'], 'the list itself keeps its order')
+  assert.equal(window.Plain.explain()[2], 'Show each item of todos, sorted by minutes, in "a".')
+})
+
+// ---- and, or ----
+
+test('a test can grow with and / or', async () => {
+  const window = page('<p id="a">a</p><p id="b">b</p><p id="c">c</p>')
+  const messages = warnings(window)
+  run(window, `
+    remember('count').startsAs(0)
+    remember('name').startsAs('')
+    show('a').onlyIf('count').isMoreThan(0).and('name').isNotEmpty()
+    show('b').onlyIf('count').isMoreThan(5).or('name').is('Ann')
+    show('c').onlyIf('count').is(1).and('name')
+  `)
+  const shown = () => [isShown(window, '#a'), isShown(window, '#b')]
+  assert.deepEqual(shown(), [false, false])
+  window.the('count').set(1)
+  assert.deepEqual(shown(), [false, false])
+  window.the('name').set('Ann')
+  assert.deepEqual(shown(), [true, true])
+  window.the('count').set(0)
+  assert.deepEqual(shown(), [false, true])
+  assert.deepEqual([...window.Plain.explain()].slice(2, 4), [
+    'Show "a" only if count is more than 0 and name is not empty.',
+    'Show "b" only if count is more than 5 or name is "Ann".',
+  ])
+  await later(window)
+  assert.match(messages[0], /This line is not finished: \.\.\.and\("name"\) It needs a test/)
+})
+
+// ---- after ----
+
+test('after runs actions later, on its own line or inside another line', async () => {
+  const window = page('<button>Save</button>')
+  const messages = warnings(window)
+  run(window, `
+    remember('note').startsAs('')
+    remember('intro').startsAs('shown')
+    after(0.02).seconds(set('intro').to('hidden'))
+    when('Save').isClicked(set('note').to('Saved'), after(0.02).seconds(set('note').to('')))
+  `)
+  click(window, 'button')
+  assert.deepEqual([window.the('intro').value, window.the('note').value], ['shown', 'Saved'])
+  await later(window, 60)
+  assert.deepEqual([window.the('intro').value, window.the('note').value], ['hidden', ''])
+  assert.deepEqual(messages, [])
+  assert.deepEqual([...window.Plain.explain()].slice(2), [
+    'After 0.02 seconds, set intro to "hidden".',
+    'When "Save" is clicked, set note to "Saved" and after 0.02 seconds set note to "".',
+  ])
+  assert.throws(() => window.after('soon'), /"after" needs a number of seconds/)
+})
+
+// ---- onlyIf on lines that say when ----
+
+test('a when line with onlyIf runs its actions only while the test is true', () => {
+  const window = page('<button>More</button><form id="f"><input name="task"></form>')
+  run(window, `
+    remember('tickets').startsAs(8)
+    remember('todos').asList()
+    remember('keys').startsAs(0)
+    when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)
+    when('f').isSubmitted(add(theForm).to('todos')).onlyIf('tickets').is(10).and('todos').isEmpty()
+    whenKey('a').isPressed(increase('keys')).onlyIf('tickets').is(10)
+  `)
+  const field = window.document.querySelector('input')
+  field.value = 'Milk'
+  submit(window, '#f')
+  press(window, 'a')
+  assert.equal(field.value, 'Milk', 'the form keeps its text while the test is false')
+  for (let i = 0; i < 5; i++) click(window, 'button')
+  assert.equal(window.the('tickets').value, 10)
+
+  submit(window, '#f')
+  press(window, 'a')
+  field.value = 'Bread'
+  submit(window, '#f')
+  assert.deepEqual([...window.the('todos').value].map((todo) => todo.task), ['Milk'])
+  assert.equal(window.the('keys').value, 1)
+  assert.deepEqual([...window.Plain.explain()].slice(3), [
+    'When "More" is clicked, increase tickets only if tickets is less than 10.',
+    'When the form "f" is sent, add the form to todos and empty the form, only if tickets is 10 and todos is empty.',
+    'When the key "a" is pressed, increase keys only if tickets is 10.',
+  ])
+})
+
+// ---- each, ofEach, empty ----
+
+test('each, ofEach and empty act on all items of a list', async () => {
+  const window = page(`
+    <button>All done</button><button>Clear</button><button>Wipe</button><button>Empty</button>
+    <ul id="list"><template><li><input type="checkbox" class="done"><b class="task"></b></li></template></ul>
+  `)
+  const messages = warnings(window)
+  run(window, todosCode + `
+    remember('note').startsAs('hello')
+    showEach('todos').in('list')
+    when('Clear').isClicked(remove(each).from('todos').where('done').is(true))
+    when('All done').isClicked(change('done').ofEach('todos').to(true))
+    when('Wipe').isClicked(remove(each).from('todos'))
+    when('Empty').isClicked(empty('todos'), empty('note'))
+  `)
+  const buttons = [...window.document.querySelectorAll('button')]
+  const rows = [...window.document.querySelectorAll('li')]
+
+  buttons[1].click()
+  assert.deepEqual(texts(window, '.task'), ['Bread', 'Apples'])
+  buttons[0].click()
+  assert.deepEqual([...window.the('todos').value].map((todo) => todo.done), [true, true])
+  assert.deepEqual([...window.document.querySelectorAll('li')], rows.slice(1), 'the rows stay')
+  assert.equal(rows[1].querySelector('.done').checked, true)
+
+  window.the('todos').add({ task: 'Tea' })
+  buttons[2].click()
+  assert.deepEqual([...window.the('todos').value], [])
+  window.the('todos').add({ task: 'Tea' })
+  buttons[3].click()
+  assert.deepEqual([[...window.the('todos').value], window.the('note').value], [[], ''])
+
+  assert.deepEqual([...window.Plain.explain()].slice(3), [
+    'When "Clear" is clicked, remove each item from todos where done is true.',
+    'When "All done" is clicked, change done of each item of todos to true.',
+    'When "Wipe" is clicked, remove each item from todos.',
+    'When "Empty" is clicked, empty todos and empty note.',
+  ])
+  await later(window)
+  assert.deepEqual(messages, [])
+})
+
+test('each and empty throw plain errors', () => {
+  const window = page('<button>Go</button><button>Add</button>')
+  const errors = pageErrors(window)
+  run(window, `
+    remember('count').startsAs(0)
+    remember('todos').asList()
+    when('Go').isClicked(empty('count'))
+    when('Add').isClicked(add(each).to('todos'))
+  `)
+  for (const button of window.document.querySelectorAll('button')) button.click()
+  assert.match(errors[0], /I can't empty "count", because it is a number/)
+  assert.match(errors[1], /"each" only works in remove\(each\)\.from/)
+  assert.throws(() => window.empty('cuont'), /Did you mean "count"/)
 })

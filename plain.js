@@ -182,8 +182,32 @@
     return sentence
   }
 
-  function addCondition(sentence, condition) {
-    sentence.text = `${sentence.text.slice(0, -1)} only if ${condition}.`
+  // Gives a function that adds "only if ..." to the sentence. It can run again
+  // when the test of the line grows with "and" or "or".
+  function onlyIfSayer(sentence) {
+    const start = sentence.text.slice(0, -1)
+    return (condition) => {
+      sentence.text = `${start} only if ${condition}.`
+    }
+  }
+
+  // Gives a line the word onlyIf. `isOn` says if the test of the line is true now.
+  function withOnlyIf(code, say) {
+    let isOn = true
+    return {
+      isOn: () => isOn,
+      words: {
+        onlyIf: (test) =>
+          onlyIf(
+            test,
+            (isTrue) => {
+              isOn = isTrue
+            },
+            code,
+            say
+          ),
+      },
+    }
   }
 
   // Right after the script ran, warn about lines that do nothing.
@@ -196,7 +220,11 @@
         warn(`This line is not finished: ${code} It needs ${missing} after it.`)
       }
       unfinishedLines.clear()
-      for (const code of unusedActions.values()) {
+      for (const [run, code] of unusedActions) {
+        if (startsAlone.delete(run)) {
+          run({})
+          continue
+        }
         warn(
           `${code} does nothing on its own. Put it in a line that says when, ` +
             `such as when("Add one").isClicked(${code})`
@@ -236,6 +264,10 @@
   const rememberedValues = new WeakSet()
   // For an item that `change` made: the item it replaced. Its row stays on the page.
   const previousVersions = new WeakMap()
+  // For a value that comes from a web address: "loading", "ready" or "failed".
+  const statuses = new WeakMap()
+  const statusOf = (remembered) =>
+    statuses.has(remembered) ? statuses.get(remembered).value : 'ready'
   // What each value or event word is called in a sentence.
   const descriptions = new WeakMap()
   // How each value, action or event word looks in code.
@@ -363,7 +395,7 @@
         `"remember" needs a name, like remember("count").startsAs(0), but I got ${describeType(name)}.`
       )
     }
-    const done = begin(`remember(${quote(name)})`, '.startsAs(...) or .asList()')
+    const done = begin(`remember(${quote(name)})`, '.startsAs(...), .asList() or .from(...)')
 
     const start = (value) => {
       done()
@@ -406,6 +438,46 @@
         const remembered = start(value)
         const sentence = addSentence(`Remember ${name}. It starts as ${sayValue(value)}.`)
         return { forever: forever(remembered, sentence) }
+      },
+      // A list that Plain loads from a web address. It is empty until the data is there.
+      from(address) {
+        if (typeof address !== 'string' || address === '') {
+          throw problem(
+            `"from" needs a web address, like remember("books").from("books.json"), but I got ${describeType(address)}.`
+          )
+        }
+        const remembered = start([])
+        const status = makeValue('loading')
+        statuses.set(remembered, status)
+        addSentence(`Remember ${name}. Load it from ${quote(address)}.`)
+
+        const line = currentLine
+        const fail = () => {
+          status.set('failed')
+          const reason =
+            location.protocol === 'file:'
+              ? 'A page that you open from your disk cannot load data. Put the page on a web server.'
+              : 'Check the address and your internet connection.'
+          inLine(line, () => warn(`I can't load "${name}" from "${address}". ${reason}`))
+        }
+        new Promise((resolve) => resolve(fetch(address)))
+          .then((response) => (response.ok ? response.json() : Promise.reject()))
+          .then(
+            (data) => ({ data }),
+            () => null
+          )
+          .then((loaded) => {
+            if (!loaded) return fail()
+            try {
+              status.set('ready')
+              remembered.set(loaded.data)
+            } catch (error) {
+              // Nothing catches a problem in this step, so show it here.
+              if (!error.fromPlain) throw error
+              console.error(error)
+              showOnPage(error.message, error.subject, error.line)
+            }
+          })
       },
       // A list of texts or numbers. Without items, the list starts empty.
       asList(...items) {
@@ -469,13 +541,62 @@
     )
   }
 
+  const isText = (value) => value === null || typeof value !== 'object'
+
+  // The tests after `where`. They look at one named part of each item of a list.
+  // `next` gets a function that tests an item, and the test in words.
+  function partTests(part, code, next) {
+    if (typeof part !== 'string') {
+      throw problem(
+        `"where" needs the name of a part, like where("done").is(true), but I got ${describeType(part)}.`
+      )
+    }
+    const start = `${code}.where(${quote(part)})`
+    const done = begin(start, 'a test such as .is(...) or .isMoreThan(...)')
+    // A part that an item does not have counts as false. So a new todo is "not done".
+    const read = (item) => (isText(item) ? undefined : item[part]) ?? false
+    const test = (word, words, compare) => (value) => {
+      done()
+      return next(
+        (item) => compare(read(item), readPart(value)),
+        `${part} ${words} ${sayValue(value)}`,
+        `${start}.${word}(${codeOf(value)})`
+      )
+    }
+    return {
+      is: test('is', 'is', (a, b) => a === b),
+      isNot: test('isNot', 'is not', (a, b) => a !== b),
+      isMoreThan: test('isMoreThan', 'is more than', (a, b) => a > b),
+      isLessThan: test('isLessThan', 'is less than', (a, b) => a < b),
+    }
+  }
+
   function countOf(name) {
     const remembered = the(name)
-    return workedOut(
+    const code = `countOf(${codeOf(name)})`
+    const count = workedOut(
       () => sizeOf(remembered.value, 'countOf'),
       `the number of ${sayValue(remembered)}`,
-      `countOf(${codeOf(name)})`
+      code
     )
+    // countOf("todos").where("done").is(true)
+    count.where = (part) =>
+      partTests(part, code, (matches, text, codeOfTest) =>
+        workedOut(
+          () => {
+            const items = remembered.value
+            if (!Array.isArray(items)) {
+              throw problem(
+                `I can't use "where" here, because "${name}" is ${describeType(items)}. "where" only works on lists.`
+              )
+            }
+            return items.filter(matches).length
+          },
+          `the number of ${sayValue(remembered)} where ${text}`,
+          codeOfTest
+        )
+      )
+    return count
   }
 
   function total(part) {
@@ -521,6 +642,37 @@
     return run
   }
 
+  // The actions that `after` made. One that stands on its own line starts by itself.
+  // The value is the sentence of that line.
+  const startsAlone = new Map()
+
+  // Runs actions a number of seconds later.
+  function after(amount) {
+    if (typeof amount !== 'number' || !(amount >= 0)) {
+      throw problem(
+        `"after" needs a number of seconds, like after(3).seconds(...), but I got ${describeType(amount)}.`
+      )
+    }
+    const code = `after(${amount})`
+    const done = begin(code, '.seconds(...)')
+    const start = (...actions) => {
+      done()
+      const what = useActions('seconds', actions)
+      const time = amount === 1 ? '1 second' : `${amount} seconds`
+      const line = currentLine
+      const run = action(
+        (details) => {
+          setTimeout(() => inLine(line, () => runActions(actions, details, [details.item])), amount * 1000)
+        },
+        `after ${time} ${what}`,
+        `${code}.seconds(...)`
+      )
+      startsAlone.set(run, addSentence(`After ${time}, ${what}.`))
+      return run
+    }
+    return { second: start, seconds: start }
+  }
+
   // Words that stand for a detail of the event.
   const theItem = {}
   const theText = {}
@@ -530,6 +682,10 @@
   descriptions.set(theText, 'the typed text')
   descriptions.set(theChoice, 'the choice')
   descriptions.set(theForm, 'the form')
+  // Stands for all items of a list: remove(each).from("todos")
+  const eachItem = {}
+  descriptions.set(eachItem, 'each item')
+  codes.set(eachItem, 'each')
   codes.set(theItem, 'theItem')
   codes.set(theText, 'theText')
   codes.set(theChoice, 'theChoice')
@@ -559,6 +715,9 @@
     if (value === theText) {
       if (details.text === undefined) throw problem('"theText" only works inside isTyped.')
       return details.text
+    }
+    if (value === eachItem) {
+      throw problem('"each" only works in remove(each).from(...). To change each item, use change(...).ofEach(...).')
     }
     if (value === theChoice) {
       if (details.choice === undefined) throw problem('"theChoice" only works inside isChanged.')
@@ -631,13 +790,49 @@
       from(name) {
         done()
         const remembered = the(name)
-        return action(
-          (details) => remembered.remove(resolve(value, details)),
-          `remove ${sayValue(value)} from ${sayValue(remembered)}`,
-          `${code}.from(${codeOf(name)})`
-        )
+        const text = `remove ${sayValue(value)} from ${sayValue(remembered)}`
+        const codeWithList = `${code}.from(${codeOf(name)})`
+        if (value !== eachItem) {
+          return action((details) => remembered.remove(resolve(value, details)), text, codeWithList)
+        }
+        // remove(each) takes out all items, or with `where` the items that pass a test.
+        const removeWhere = (matches) => () => {
+          if (!Array.isArray(remembered.value)) {
+            throw problem(
+              `I can't remove each item from "${name}", because it is ${describeType(remembered.value)}, not a list.`
+            )
+          }
+          remembered.set(remembered.value.filter((item) => !matches(item)))
+        }
+        const removeAll = action(removeWhere(() => true), text, codeWithList)
+        removeAll.where = (part) => {
+          unusedActions.delete(removeAll)
+          return partTests(part, codeWithList, (matches, test, codeOfTest) =>
+            action(removeWhere(matches), `${text} where ${test}`, codeOfTest)
+          )
+        }
+        return removeAll
       },
     }
+  }
+
+  // Makes a list or a text empty.
+  function empty(name) {
+    const remembered = the(name)
+    return action(
+      () => {
+        const value = remembered.value
+        if (Array.isArray(value)) remembered.set([])
+        else if (typeof value === 'string') remembered.set('')
+        else {
+          throw problem(
+            `I can't empty "${name}", because it is ${describeType(value)}. "empty" only works on lists and texts.`
+          )
+        }
+      },
+      `empty ${sayValue(remembered)}`,
+      `empty(${codeOf(name)})`
+    )
   }
 
   // Changes one named part of an item in a list.
@@ -648,8 +843,28 @@
       )
     }
     const code = `change(${quote(part)})`
-    const done = begin(code, '.of(...)')
+    const done = begin(code, '.of(...) or .ofEach(...)')
     return {
+      // Changes the part of all items of a list: change("done").ofEach("todos").to(true)
+      ofEach(name) {
+        done()
+        const list = the(name)
+        const codeWithList = `${code}.ofEach(${codeOf(name)})`
+        const doneOf = begin(codeWithList, '.to(...)')
+        return {
+          to(value) {
+            doneOf()
+            return action(
+              (details) => {
+                const now = resolve(value, details)
+                for (const item of [...list.value]) list.change(item, { [part]: now })
+              },
+              `change ${part} of each item of ${sayValue(list)} to ${sayValue(value)}`,
+              `${codeWithList}.to(${codeOf(value)})`
+            )
+          },
+        }
+      },
       of(item) {
         done()
         const codeWithItem = `${code}.of(${codeOf(item)})`
@@ -686,7 +901,14 @@
           'If you used set, add or remove, finish it with .to(...) or .from(...).'
       )
     }
-    for (const each of actions) unusedActions.delete(each)
+    for (const each of actions) {
+      unusedActions.delete(each)
+      // An `after` inside another line is part of that line, not a line of its own.
+      if (startsAlone.has(each)) {
+        sentences.splice(sentences.indexOf(startsAlone.get(each)), 1)
+        startsAlone.delete(each)
+      }
+    }
     return listOf(actions.map((each) => plainActions.get(each) || 'run a function'))
   }
 
@@ -834,33 +1056,59 @@
   }
 
   // Calls `apply` with true or false, now and each time the answer changes.
-  // `say` gets the test in words, to finish the sentence of the line.
-  function onlyIf(test, apply, code, say) {
-    const applyIf = (isTrue, condition) => {
-      say(condition)
-      keepUpToDate(() => apply(!!isTrue()))
-    }
-    if (typeof test === 'function') return applyIf(test, 'a function says yes')
+  // `say` gets the test in words, to finish the sentence of the line. It runs
+  // again when the test grows with `and` or `or`.
+  function onlyIf(firstTest, apply, code, say) {
+    // Each test is { join, isTrue, text }. They count from left to right.
+    const tests = makeValue([])
+    let isWatching = false
 
-    const remembered = the(test)
-    const done = begin(
-      `${code}.onlyIf(${codeOf(test)})`,
-      'a test such as .is(...), .isMoreThan(...) or .isEmpty()'
-    )
-    const word = (isTrue, condition) => {
-      done()
-      applyIf(isTrue, `${sayValue(remembered)} ${condition}`)
+    const addTest = (join, isTrue, text) => {
+      tests.set([...tests.value, { join, isTrue, text }])
+      say(tests.value.map((test, index) => (index ? `${test.join} ` : '') + test.text).join(' '))
+      if (!isWatching) {
+        isWatching = true
+        keepUpToDate(() => {
+          let answer
+          for (const test of tests.value) {
+            const now = !!test.isTrue()
+            if (answer === undefined) answer = now
+            else answer = test.join === 'and' ? answer && now : answer || now
+          }
+          apply(answer)
+        })
+      }
+      return {
+        and: (test) => testsFor('and', test),
+        or: (test) => testsFor('or', test),
+      }
     }
-    return {
-      is: (value) => word(() => remembered.value === readPart(value), `is ${sayValue(value)}`),
-      isNot: (value) => word(() => remembered.value !== readPart(value), `is not ${sayValue(value)}`),
-      isMoreThan: (value) =>
-        word(() => remembered.value > readPart(value), `is more than ${sayValue(value)}`),
-      isLessThan: (value) =>
-        word(() => remembered.value < readPart(value), `is less than ${sayValue(value)}`),
-      isEmpty: () => word(() => sizeOf(remembered.value, 'isEmpty') === 0, 'is empty'),
-      isNotEmpty: () => word(() => sizeOf(remembered.value, 'isNotEmpty') > 0, 'is not empty'),
+
+    const testsFor = (join, test) => {
+      if (typeof test === 'function') return addTest(join, test, 'a function says yes')
+
+      const remembered = the(test)
+      const lineSoFar = tests.value.length ? `...${join}(${codeOf(test)})` : `${code}.onlyIf(${codeOf(test)})`
+      const done = begin(lineSoFar, 'a test such as .is(...), .isMoreThan(...) or .isEmpty()')
+      const word = (isTrue, text) => {
+        done()
+        return addTest(join, isTrue, `${sayValue(remembered)} ${text}`)
+      }
+      return {
+        is: (value) => word(() => remembered.value === readPart(value), `is ${sayValue(value)}`),
+        isNot: (value) => word(() => remembered.value !== readPart(value), `is not ${sayValue(value)}`),
+        isMoreThan: (value) =>
+          word(() => remembered.value > readPart(value), `is more than ${sayValue(value)}`),
+        isLessThan: (value) =>
+          word(() => remembered.value < readPart(value), `is less than ${sayValue(value)}`),
+        isEmpty: () => word(() => sizeOf(remembered.value, 'isEmpty') === 0, 'is empty'),
+        isNotEmpty: () => word(() => sizeOf(remembered.value, 'isNotEmpty') > 0, 'is not empty'),
+        // For a value that comes from a web address.
+        isLoading: () => word(() => statusOf(remembered) === 'loading', 'is loading'),
+        hasFailed: () => word(() => statusOf(remembered) === 'failed', 'did not load'),
+      }
     }
+    return testsFor('and', firstTest)
   }
 
   function show(...parts) {
@@ -880,13 +1128,17 @@
         done()
         const name = parts[0]
         needsOnPage(name)
+        let sentence
         return onlyIf(
           test,
           (isTrue) => {
             for (const element of named(name)) element.style.display = isTrue ? '' : 'none'
           },
           code,
-          (condition) => addSentence(`Show ${quote(name)} only if ${condition}.`)
+          (condition) => {
+            sentence = sentence || addSentence('')
+            sentence.text = `Show ${quote(name)} only if ${condition}.`
+          }
         )
       },
     }
@@ -916,7 +1168,7 @@
               test,
               (isTrue) => isMarked.set(isTrue),
               `${code}.as(${codeOf(className)})`,
-              (condition) => addCondition(sentence, condition)
+              onlyIfSayer(sentence)
             ),
         }
       },
@@ -964,11 +1216,13 @@
     // It returns what a function action gets, or false to skip the event.
     const on = (word, eventType, start, prepare = () => []) => (...actions) => {
       done()
-      addSentence(`${start}, ${useActions(word, actions)}.`)
+      const sentence = addSentence(`${start}, ${useActions(word, actions)}.`)
+      const test = withOnlyIf(`when(${codeOf(name)}).${word}(...)`, onlyIfSayer(sentence))
       listen(eventType, name, (details, element, event) => {
         const own = prepare(details, element, event)
-        if (own) runActions(actions, details, [...own, details.item])
+        if (own && test.isOn()) runActions(actions, details, [...own, details.item])
       })
+      return test.words
     }
     // The mouse also moves between the parts inside an element. That does not count.
     const fromOutside = (details, element, event) => !element.contains(event.relatedTarget) && []
@@ -993,15 +1247,20 @@
       }),
       isSubmitted(...actions) {
         done()
-        addSentence(
-          `When the form ${quote(name)} is sent, ${useActions('isSubmitted', actions)}. Then empty the form.`
-        )
+        const start = `When the form ${quote(name)} is sent, ${useActions('isSubmitted', actions)}`
+        const sentence = addSentence(`${start}. Then empty the form.`)
+        const test = withOnlyIf(`when(${codeOf(name)}).isSubmitted(...)`, (condition) => {
+          sentence.text = `${start} and empty the form, only if ${condition}.`
+        })
         listen('submit', name, (details, form, event) => {
           event.preventDefault()
+          // While the test is false, the form keeps what someone typed.
+          if (!test.isOn()) return
           details.form = Object.fromEntries(new FormData(form))
           runActions(actions, details, [details.form, details.item])
           form.reset()
         })
+        return test.words
       },
     }
   }
@@ -1028,7 +1287,10 @@
     return {
       isPressed(...actions) {
         done()
-        addSentence(`When the key ${quote(key)} is pressed, ${useActions('isPressed', actions)}.`)
+        const sentence = addSentence(
+          `When the key ${quote(key)} is pressed, ${useActions('isPressed', actions)}.`
+        )
+        const test = withOnlyIf(`whenKey(${quote(key)}).isPressed(...)`, onlyIfSayer(sentence))
         const wanted = keyNames[key.toLowerCase()] || key.toLowerCase()
         const line = currentLine
         document.addEventListener('keydown', (event) => {
@@ -1037,8 +1299,9 @@
           const isInField =
             event.target.matches && event.target.matches('input, textarea, select, [contenteditable]')
           if (isInField && wanted !== 'escape') return
-          inLine(line, () => runActions(actions, {}, []))
+          if (test.isOn()) inLine(line, () => runActions(actions, {}, []))
         })
+        return test.words
       },
     }
   }
@@ -1099,7 +1362,7 @@
               isOn = isTrue
             },
             `${code}.seconds(...)`,
-            (condition) => addCondition(sentence, condition)
+            onlyIfSayer(sentence)
           ),
       }
     }
@@ -1169,11 +1432,34 @@
         }
         return words(readFiltered, `${filter} that contains ${sayValue(wanted)}`)
       },
+      // Keeps the items that pass a test on one named part: where("done").is(true)
+      where(part) {
+        return partTests(part, `showEach(${codeOf(source)})`, (matches, text) =>
+          words(() => read().filter(matches), `${filter} where ${text}`)
+        )
+      },
+      // Orders the items by one named part, from low to high or from A to Z.
+      sortedBy(part) {
+        const readSorted = () =>
+          [...read()].sort((a, b) => compare(isText(a) ? a : a[part], isText(b) ? b : b[part]))
+        return words(readSorted, `${filter}, sorted by ${part},`)
+      },
+      // Orders a list of texts or numbers.
+      sorted() {
+        return words(() => [...read()].sort(compare), `${filter}, sorted,`)
+      },
+      reversed() {
+        return words(() => [...read()].reverse(), `${filter}, in reverse order,`)
+      },
     })
     return words(readItems, '')
   }
 
-  const isText = (value) => value === null || typeof value !== 'object'
+  // Orders two values: numbers by size, texts by the alphabet.
+  function compare(a, b) {
+    if (typeof a === 'number' && typeof b === 'number') return a - b
+    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
+  }
 
   function textOfItem(item) {
     return isText(item) ? String(item) : Object.values(item).join(' ')
@@ -1297,6 +1583,7 @@
     whenKey,
     choose,
     every,
+    after,
     show,
     showEach,
     mark,
@@ -1305,7 +1592,9 @@
     set,
     add,
     remove,
+    empty,
     change,
+    each: eachItem,
     theItem,
     theText,
     theChoice,

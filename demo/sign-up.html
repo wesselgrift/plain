@@ -8,17 +8,19 @@
 </head>
 <body>
   <h1>Sign-up form</h1>
-  <p>The button shows up when you type a name. After you send the form, a welcome takes its place.</p>
+  <p>The button shows up when you type a name and tick the box. After you send the form, a welcome takes its place.</p>
 
   <textarea id="plain-code">
 remember('name').startsAs('')
+remember('agree').startsAs(false)
 remember('member').startsAs('')
 
 when('name-field').isTyped(set('name').to(theText))
+when('agree-box').isChanged(set('agree').to(theChoice))
 when('signup-form').isSubmitted(set('member').to(theField('name')))
 
 show('Type your name to sign up.').onlyIf('name').isEmpty()
-show('Sign up').onlyIf('name').isNotEmpty()
+show('Sign up').onlyIf('name').isNotEmpty().and('agree').is(true)
 
 show('Welcome, ', the('member'), '!').in('welcome')
 show('welcome').onlyIf('member').isNotEmpty()
@@ -28,6 +30,7 @@ show('signup-form').onlyIf('member').isEmpty()
   <textarea id="html-code">
 <form id="signup-form">
   <input id="name-field" name="name" placeholder="Your name">
+  <label><input type="checkbox" id="agree-box"> I agree to the rules</label>
   <button>Sign up</button>
 </form>
 

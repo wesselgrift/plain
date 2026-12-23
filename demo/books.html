@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Books - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Books</h1>
+  <p>The list comes from a file on a server. Change the address to see what happens when it fails.</p>
+
+  <textarea id="plain-code">
+remember('books').from('books.json')
+
+showEach('books').sortedBy('year').in('book-list')
+
+show('Loading the books...').onlyIf('books').isLoading()
+show('The books did not load.').onlyIf('books').hasFailed()
+</textarea>
+
+  <textarea id="html-code">
+<p>Loading the books...</p>
+<p>The books did not load.</p>
+
+<ul id="book-list">
+  <template>
+    <li>
+      <span><b class="title"></b> by <span class="author"></span></span>
+      <span class="year"></span>
+    </li>
+  </template>
+</ul>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -8,7 +8,7 @@
 </head>
 <body>
   <h1>Todo list</h1>
-  <p>Add a todo, tick it as done, remove it. The list is still there after you reload the page.</p>
+  <p>Add a todo, tick it as done, remove it. Plain counts the done ones. The list is still there after you reload the page.</p>
 
   <textarea id="plain-code">
 remember('todos').asList().forever()
@@ -16,9 +16,13 @@ remember('todos').asList().forever()
 when('todo-form').isSubmitted(add(theForm).to('todos'))
 when('Remove').isClicked(remove(theItem).from('todos'))
 when('done').isChanged(change('done').of(theItem).to(theChoice))
+when('All done').isClicked(change('done').ofEach('todos').to(true))
+when('Clear done').isClicked(remove(each).from('todos').where('done').is(true))
 
 showEach('todos').in('todo-list')
+show(countOf('todos').where('done').is(true), ' of ', countOf('todos'), ' done').in('progress')
 show('Nothing to do.').onlyIf('todos').isEmpty()
+show('actions').onlyIf('todos').isNotEmpty()
 </textarea>
 
   <textarea id="html-code">
@@ -40,6 +44,8 @@ show('Nothing to do.').onlyIf('todos').isEmpty()
   </template>
 </ul>
 
+<p id="actions"><button>All done</button> <button>Clear done</button></p>
+<p id="progress"></p>
 <p>Nothing to do.</p>
 </textarea>
 

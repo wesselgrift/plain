@@ -8,12 +8,12 @@
 </head>
 <body>
   <h1>Tickets</h1>
-  <p>Plain does the math: the number of tickets times the price.</p>
+  <p>Plain does the math: the number of tickets times the price. You can buy 10 at most.</p>
 
   <textarea id="plain-code">
 remember('tickets').startsAs(1)
 
-when('More').isClicked(increase('tickets'))
+when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)
 when('Fewer').isClicked(decrease('tickets'))
 
 show(the('tickets'), ' tickets of €12').in('amount')

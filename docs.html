@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Docs - Plain</title>
+  <link rel="stylesheet" href="demo/editor.css">
+</head>
+<body data-page="docs">
+  <h1>Docs</h1>
+  <p>Each word of Plain, with what it does. To try a word, open an example and change the code.</p>
+
+  <main class="docs">
+    <nav class="contents" aria-label="Contents">
+      <a href="#start">Start</a>
+      <a href="#names">Names</a>
+      <a href="#remember">Remember</a>
+      <a href="#values">Values and math</a>
+      <a href="#when">When</a>
+      <a href="#actions">Actions</a>
+      <a href="#details">Words for details</a>
+      <a href="#show">Show</a>
+      <a href="#lists">Lists on the page</a>
+      <a href="#tests">Tests</a>
+      <a href="#check">Check your work</a>
+      <a href="#javascript">For JavaScript coders</a>
+    </nav>
+    <div class="docs-text">
+      <section id="start">
+<h2>Start</h2>
+<p>You need one file: <code>plain.js</code>. Put it next to your HTML file. There is nothing to install.</p>
+<p>Add two script tags at the end of the <code>&lt;body&gt;</code>. The first loads Plain. The second holds your own lines.</p>
+<pre data-code="html">&lt;body&gt;
+  &lt;button&gt;Add one&lt;/button&gt;
+  &lt;p id="total"&gt;&lt;/p&gt;
+
+  &lt;script src="plain.js"&gt;&lt;/script&gt;
+  &lt;script&gt;
+    remember('count').startsAs(0)
+
+    when('Add one').isClicked(increase('count'))
+    show('Clicks: ', the('count')).in('total')
+  &lt;/script&gt;
+&lt;/body&gt;</pre>
+<p>Each line is one sentence. The order of the lines does not matter much, but a <code>remember</code> line must come before the lines that use its name.</p>
+      </section>
+
+      <section id="names">
+<h2>Names</h2>
+<p>Plain has two kinds of names. Both go between quotes.</p>
+<h3>Parts of the page</h3>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">when('Add one')</pre><p>A button or a link: use the text on it.</p></div>
+<div class="entry"><pre data-code="plain">show(...).in('total')</pre><p>Another element: give it an <code>id</code> in the HTML, such as <code>&lt;p id="total"&gt;</code>, and use that.</p></div>
+<div class="entry"><pre data-code="plain">mark('row')</pre><p>A <code>class</code> also works. The name then stands for each element with that class.</p></div>
+<div class="entry"><pre data-code="plain">show('Nothing to do.')</pre><p>The exact text of an element also works, for an element without an id.</p></div>
+</div>
+<p>Plain looks for an id first, then a class, then the text. A name that Plain cannot find gives a message with the closest name on the page.</p>
+<h3>Things to remember</h3>
+<p><code>remember('count').startsAs(0)</code> makes a value with the name <code>count</code>. After that, <code>'count'</code> is its name in each other line.</p>
+      </section>
+
+      <section id="remember">
+<h2>Remember</h2>
+<p>A <code>remember</code> line makes a value and gives it a name. The page follows each change of the value.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">remember('count').startsAs(0)</pre><p>Remembers a number, a text, or <code>true</code> / <code>false</code>.</p></div>
+<div class="entry"><pre data-code="plain">remember('todos').asList()</pre><p>Remembers a list that starts empty.</p></div>
+<div class="entry"><pre data-code="plain">remember('fruits').asList('Apple', 'Banana')</pre><p>Remembers a list that starts with these items.</p></div>
+<div class="entry"><pre data-code="plain">remember('products').asListOf('name', 'price')
+  .with('Coffee', 3)
+  .with('Cake', 4)</pre><p>Remembers a list of items with named parts. Each <code>.with(...)</code> adds one item.</p></div>
+<div class="entry"><pre data-code="plain">remember('todos').asList().forever()</pre><p><code>.forever()</code> keeps the value after the page reloads. It also works after <code>startsAs</code> and <code>asListOf</code>. The value stays in this browser only.</p></div>
+<div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list that Plain loads from a web address.</p></div>
+</div>
+<h3>Data from a web address</h3>
+<p>The list starts empty. Plain fills it when the data arrives. Use the tests <code>isLoading</code> and <code>hasFailed</code> to tell the visitor what happens.</p>
+<pre data-code="plain">remember('books').from('books.json')
+
+showEach('books').in('book-list')
+show('Loading the books...').onlyIf('books').isLoading()
+show('The books did not load.').onlyIf('books').hasFailed()</pre>
+<ul><li>The data must be a JSON list.</li><li>A page that you open from your disk cannot load data. Put the page on a web server.</li><li>Plain reads data. It cannot send data to a server.</li></ul>
+      </section>
+
+      <section id="values">
+<h2>Values and math</h2>
+<p>These words stand for a value. Use them in a place where you could also write a text or a number.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">the('count')</pre><p>The value with that name.</p></div>
+<div class="entry"><pre data-code="plain">countOf('todos')</pre><p>The number of items in a list, or the number of letters in a text.</p></div>
+<div class="entry"><pre data-code="plain">countOf('todos').where('done').is(true)</pre><p>The number of items that pass a test on one named part.</p></div>
+<div class="entry"><pre data-code="plain">total('price').of('cart')</pre><p>The sum of one named part of each item in a list.</p></div>
+<div class="entry"><pre data-code="plain">the('tickets').plus(1)</pre><p>The value plus a number.</p></div>
+<div class="entry"><pre data-code="plain">the('tickets').minus(1)</pre><p>The value minus a number.</p></div>
+<div class="entry"><pre data-code="plain">the('tickets').times(12)</pre><p>The value times a number.</p></div>
+<div class="entry"><pre data-code="plain">the('bill').dividedBy(the('people'))</pre><p>The value divided by a number. The number can be another value.</p></div>
+</div>
+<p>The result stays up to date. Math words also work after <code>countOf</code> and <code>total</code>, and you can put one after another.</p>
+<pre data-code="plain">show('Total: €', the('tickets').times(12)).in('total')</pre>
+      </section>
+
+      <section id="when">
+<h2>When</h2>
+<p>A <code>when</code> line says what sets things off. Put the actions between the brackets, with a comma between them.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">when('Add one').isClicked(...)</pre><p>Someone clicks it.</p></div>
+<div class="entry"><pre data-code="plain">when('todo-form').isSubmitted(...)</pre><p>Someone sends the form. The page does not reload. Plain empties the form after the actions.</p></div>
+<div class="entry"><pre data-code="plain">when('name-field').isTyped(...)</pre><p>Someone types in the field. It runs at each letter.</p></div>
+<div class="entry"><pre data-code="plain">when('size').isChanged(...)</pre><p>Someone picks from a menu or ticks a checkbox.</p></div>
+<div class="entry"><pre data-code="plain">when('card').isHovered(...)</pre><p>The mouse moves over it.</p></div>
+<div class="entry"><pre data-code="plain">when('card').isNoLongerHovered(...)</pre><p>The mouse leaves it.</p></div>
+<div class="entry"><pre data-code="plain">whenKey('Escape').isPressed(...)</pre><p>Someone presses that key.</p></div>
+</div>
+<pre data-code="plain">when('Reset').isClicked(set('count').to(0), set('message').to('Start again'))</pre>
+<p><code>when</code> also works for elements that appear later, such as the rows of a list.</p>
+<h3>Keys</h3>
+<p>Use the name on the key: <code>'Enter'</code>, <code>'Escape'</code>, <code>'Space'</code>, <code>'Left'</code>, <code>'Right'</code>, <code>'Up'</code>, <code>'Down'</code>, or a letter such as <code>'a'</code>. Capital letters do not matter. While someone types in a field, only Escape works.</p>
+<h3>Only sometimes</h3>
+<p>A <code>when</code> or <code>whenKey</code> line can end with <code>.onlyIf(...)</code> and a test. The actions then run only while the test is true.</p>
+<pre data-code="plain">when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)</pre>
+<p>Plain has no "if" and no "else". For the other case, write a second line with the opposite test.</p>
+<h3>Time</h3>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">every(1).second(increase('seconds'))</pre><p>Runs the actions each second.</p></div>
+<div class="entry"><pre data-code="plain">every(5).seconds(...).onlyIf('clock').is('running')</pre><p>Runs them every 5 seconds, but only while the test is true.</p></div>
+<div class="entry"><pre data-code="plain">after(3).seconds(set('note').to(''))</pre><p>On its own line: runs the actions once, 3 seconds after the page opens.</p></div>
+</div>
+<h3>A choice between buttons</h3>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">choose('tab').from('Home', 'Prices', 'Contact')</pre><p>A click on one of these buttons sets <code>tab</code> to the text of that button. The chosen button gets the class <code>chosen</code>, so your CSS can make it stand out.</p></div>
+</div>
+      </section>
+
+      <section id="actions">
+<h2>Actions</h2>
+<p>An action says what must happen. It does nothing on its own. Put it in a line that says when.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">increase('count')</pre><p>Adds 1. For numbers only.</p></div>
+<div class="entry"><pre data-code="plain">decrease('count')</pre><p>Subtracts 1. For numbers only.</p></div>
+<div class="entry"><pre data-code="plain">set('count').to(0)</pre><p>Replaces the value.</p></div>
+<div class="entry"><pre data-code="plain">add('Milk').to('todos')</pre><p>Adds an item to a list.</p></div>
+<div class="entry"><pre data-code="plain">remove(theItem).from('todos')</pre><p>Removes an item from a list.</p></div>
+<div class="entry"><pre data-code="plain">change('done').of(theItem).to(true)</pre><p>Changes one named part of an item in a list.</p></div>
+<div class="entry"><pre data-code="plain">change('done').ofEach('todos').to(true)</pre><p>Changes that part of each item in the list.</p></div>
+<div class="entry"><pre data-code="plain">remove(each).from('todos')</pre><p>Removes each item from the list.</p></div>
+<div class="entry"><pre data-code="plain">remove(each).from('todos').where('done').is(true)</pre><p>Removes each item that passes the test.</p></div>
+<div class="entry"><pre data-code="plain">empty('todos')</pre><p>Makes a list or a text empty.</p></div>
+<div class="entry"><pre data-code="plain">after(2).seconds(set('note').to(''))</pre><p>As an action: runs the actions inside it 2 seconds later.</p></div>
+</div>
+<pre data-code="plain">when('Save').isClicked(set('note').to('Saved'), after(2).seconds(set('note').to('')))</pre>
+      </section>
+
+      <section id="details">
+<h2>Words for details</h2>
+<p>These words stand for a detail of what happened. Use them inside an action.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">theForm</pre><p>All the fields of the form that was sent. Each field becomes a named part, with the <code>name</code> of the field.</p></div>
+<div class="entry"><pre data-code="plain">theField('task')</pre><p>The text of one field of that form.</p></div>
+<div class="entry"><pre data-code="plain">theText</pre><p>The text in the field, inside <code>isTyped</code>.</p></div>
+<div class="entry"><pre data-code="plain">theChoice</pre><p>What was picked, inside <code>isChanged</code>. For a checkbox this is <code>true</code> or <code>false</code>.</p></div>
+<div class="entry"><pre data-code="plain">theItem</pre><p>The item of the row that was clicked, typed in or changed.</p></div>
+<div class="entry"><pre data-code="plain">each</pre><p>All items of a list. It only works in <code>remove(each).from(...)</code>.</p></div>
+</div>
+<pre data-code="plain">when('name-field').isTyped(set('name').to(theText))
+when('todo-form').isSubmitted(add(theForm).to('todos'))
+when('Remove').isClicked(remove(theItem).from('todos'))</pre>
+      </section>
+
+      <section id="show">
+<h2>Show</h2>
+<p>A <code>show</code> line says what is on the page. Plain keeps it true when a value changes.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">show('Hello').in('greeting')</pre><p>Puts text in an element.</p></div>
+<div class="entry"><pre data-code="plain">show('Total: ', the('count')).in('total')</pre><p>Puts texts and values in an element, one after the other.</p></div>
+<div class="entry"><pre data-code="plain">show('Reset').onlyIf('count').isMoreThan(0)</pre><p>Shows the element only while the test is true. Otherwise Plain hides it.</p></div>
+<div class="entry"><pre data-code="plain">mark('room').as('dark').onlyIf('light').is('off')</pre><p>Gives the element the class <code>dark</code> only while the test is true.</p></div>
+</div>
+<p><code>mark</code> changes how something looks. You write the look in the CSS of your page, for example <code>.dark { background: black; }</code>.</p>
+<p>Plain puts content on the page as text, never as HTML. So text that a visitor types cannot break your page.</p>
+      </section>
+
+      <section id="lists">
+<h2>Lists on the page</h2>
+<p><code>showEach</code> shows one row per item, and keeps the rows up to date.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">showEach('todos').in('todo-list')</pre><p>Shows one row per item.</p></div>
+<div class="entry"><pre data-code="plain">showEach('fruits').thatContain(the('search')).in('fruit-list')</pre><p>Shows only the items with that text in them. Capital letters do not matter.</p></div>
+<div class="entry"><pre data-code="plain">showEach('todos').where('done').is(false).in('todo-list')</pre><p>Shows only the items that pass a test on one named part.</p></div>
+<div class="entry"><pre data-code="plain">showEach('products').sortedBy('price').in('product-list')</pre><p>Shows the items in order of one named part: from low to high, or from A to Z.</p></div>
+<div class="entry"><pre data-code="plain">showEach('fruits').sorted().in('fruit-list')</pre><p>Shows a list of texts or numbers in order.</p></div>
+<div class="entry"><pre data-code="plain">showEach('todos').reversed().in('todo-list')</pre><p>Shows the last item first. After <code>sortedBy</code> it sorts from high to low.</p></div>
+</div>
+<p>You can put these words after one another. The list itself keeps its order.</p>
+<h3>Simple rows</h3>
+<p>A list of texts needs no extra HTML. Each row becomes an <code>&lt;li&gt;</code> with that text.</p>
+<pre data-code="html">&lt;ul id="fruit-list"&gt;&lt;/ul&gt;</pre>
+<h3>Rows with parts</h3>
+<p>For items with named parts, put a <code>&lt;template&gt;</code> inside the list, with one element around the whole row. Each part goes in the element with the same class.</p>
+<pre data-code="html">&lt;ul id="todo-list"&gt;
+  &lt;template&gt;
+    &lt;li&gt;
+      &lt;input type="checkbox" class="done"&gt;
+      &lt;span class="task"&gt;&lt;/span&gt;
+      &lt;button&gt;Remove&lt;/button&gt;
+    &lt;/li&gt;
+  &lt;/template&gt;
+&lt;/ul&gt;</pre>
+<ul><li>A checkbox with the class of a part gets a tick when the part is `true`.</li><li>A field with the class of a part gets the text of the part.</li><li>A button in a row knows its row. So `theItem` is the item of that row.</li></ul>
+      </section>
+
+      <section id="tests">
+<h2>Tests</h2>
+<p>A test comes after <code>onlyIf('name')</code>. It is true or false, and Plain checks it again at each change.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">.is(5)</pre><p>The value is 5. It also works with a text, with <code>true</code> or <code>false</code>, and with another value such as <code>the('max')</code>.</p></div>
+<div class="entry"><pre data-code="plain">.isNot(5)</pre><p>The value is not 5.</p></div>
+<div class="entry"><pre data-code="plain">.isMoreThan(5)</pre><p>The value is more than 5.</p></div>
+<div class="entry"><pre data-code="plain">.isLessThan(5)</pre><p>The value is less than 5.</p></div>
+<div class="entry"><pre data-code="plain">.isEmpty()</pre><p>The list or the text is empty.</p></div>
+<div class="entry"><pre data-code="plain">.isNotEmpty()</pre><p>The list or the text is not empty.</p></div>
+<div class="entry"><pre data-code="plain">.isLoading()</pre><p>The list from a web address is not there yet.</p></div>
+<div class="entry"><pre data-code="plain">.hasFailed()</pre><p>The list from a web address did not load.</p></div>
+</div>
+<h3>More than one test</h3>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">.and('agree').is(true)</pre><p>Both tests must be true.</p></div>
+<div class="entry"><pre data-code="plain">.or('name').is('Ann')</pre><p>One of the tests must be true.</p></div>
+</div>
+<pre data-code="plain">show('Sign up').onlyIf('name').isNotEmpty().and('agree').is(true)</pre>
+<p>Plain reads the parts from left to right. Use only <code>and</code> or only <code>or</code> in one line, so the line reads in one way.</p>
+<h3>Tests on the items of a list</h3>
+<p>After <code>where('done')</code> you can write <code>.is</code>, <code>.isNot</code>, <code>.isMoreThan</code> and <code>.isLessThan</code>. An item without that part counts as <code>false</code>.</p>
+      </section>
+
+      <section id="check">
+<h2>Check your work</h2>
+<h3>Plain reads your code back</h3>
+<p>Plain can say in English what it understood. Each line of code becomes one sentence. Each example page shows these sentences below the code.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">Plain.explain()</pre><p>Gives the sentences as a list. Type it in the console of your browser.</p></div>
+</div>
+<h3>Problems</h3>
+<p>Plain reports problems in plain words. It shows them in a box at the bottom of your page, with the line that has the problem.</p>
+<div class="problem-example"><b>Plain found a problem</b>I can't find "totl" on this page. Did you mean "total"?</div>
+<ul><li>A name that Plain cannot find, with the closest name.</li><li>A line that is not finished, with the word that it needs.</li><li>An action that stands on its own and does nothing.</li><li>A word on the wrong kind of value, such as <code>increase</code> on a list.</li></ul>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">Plain.hideProblems()</pre><p>Hides the box. Add this line when your site is finished, so your visitors do not see it. The console still gets the messages.</p></div>
+</div>
+      </section>
+
+      <section id="javascript">
+<h2>For JavaScript coders</h2>
+<p>Each place that takes an action or a test also takes a function. Each place that takes a value also takes a function that returns one.</p>
+<pre data-code="plain">when('Double').isClicked(() =&gt; the('count').set(the('count').value * 2))
+show(() =&gt; `${the('todos').value.length} left`).in('summary')
+show('warning').onlyIf(() =&gt; the('count').value &gt; 10)
+showEach('todos').as((todo) =&gt; todo.task.toUpperCase()).in('todo-list')</pre>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">the('count').value</pre><p>Reads the value. Inside <code>show</code>, <code>onlyIf</code> and <code>showEach</code>, Plain tracks the read and runs the line again on a change.</p></div>
+<div class="entry"><pre data-code="plain">the('count').set(5)</pre><p>Replaces the value. Never change <code>.value</code> directly.</p></div>
+<div class="entry"><pre data-code="plain">the('count').increase()</pre><p>Adds 1. <code>.decrease()</code> subtracts 1.</p></div>
+<div class="entry"><pre data-code="plain">the('todos').add(item)</pre><p>Adds an item. <code>.remove(item)</code> removes it.</p></div>
+<div class="entry"><pre data-code="plain">the('todos').change(item, { done: true })</pre><p>Replaces the item with a copy that has these changes. Its row stays on the page.</p></div>
+<div class="entry"><pre data-code="plain">showEach('todos').as(describe).in('list')</pre><p><code>describe</code> gets an item. It returns a text, or an object from CSS selector to text.</p></div>
+<div class="entry"><pre data-code="plain">const plain = Plain.withoutGlobalNames()</pre><p>Plain adds 25 global names, such as <code>set</code>, <code>add</code> and <code>show</code>. This call gives them back. Then you write <code>plain.set(...)</code>.</p></div>
+</div>
+<ul><li>A function action gets the item of the row. After <code>isTyped</code> it gets the text first, after <code>isChanged</code> the choice, after <code>isSubmitted</code> the form.</li><li>Plain is one classic script without dependencies. It needs no build step.</li><li>Lists are replaced, never changed in place. Plain matches rows by item, so focus and typed text survive an update.</li></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="demo/editor.js"></script>
+</body>
+</html>

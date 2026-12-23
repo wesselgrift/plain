@@ -185,11 +185,13 @@
     ['books', 'Books'],
   ]
 
-  // The start page lies one folder above the examples.
+  // The start page and the docs lie one folder above the examples.
   const isStartPage = document.body.dataset.page === 'start'
-  const demoFolder = isStartPage ? 'demo/' : ''
-  const startPage = isStartPage ? 'index.html' : '../index.html'
-  const plainFile = isStartPage ? 'plain.js' : '../plain.js'
+  const isDocsPage = document.body.dataset.page === 'docs'
+  const isExample = !isStartPage && !isDocsPage
+  const demoFolder = isExample ? '' : 'demo/'
+  const rootFolder = isExample ? '../' : ''
+  const plainFile = `${rootFolder}plain.js`
 
   // The examples show the code above the read-back and the HTML, next to the result.
   const exampleLayout = `
@@ -243,7 +245,7 @@
     const currentFile = location.pathname.split('/').pop()
     const links = examples
       .map(([file, name]) => {
-        const current = !isStartPage && currentFile === `${file}.html` ? ' aria-current="page"' : ''
+        const current = isExample && currentFile === `${file}.html` ? ' aria-current="page"' : ''
         return `<a href="${demoFolder}${file}.html"${current}>${name}</a>`
       })
       .join('')
@@ -252,11 +254,14 @@
     page.className = 'page'
     page.innerHTML = `
       <header class="top">
-        <a class="logo" href="${startPage}">Plain</a>
-        <nav class="demos" aria-label="Examples">${links}</nav>
+        <a class="logo" href="${rootFolder}index.html">Plain</a>
+        <nav class="demos" aria-label="Examples">
+          <a class="docs-link" href="${rootFolder}docs.html"${isDocsPage ? ' aria-current="page"' : ''}>Docs</a>
+          ${links}
+        </nav>
       </header>
       <div class="intro"></div>
-      ${isStartPage ? startLayout : exampleLayout}
+      ${isStartPage ? startLayout : isDocsPage ? '' : exampleLayout}
     `
     page.querySelector('.intro').append(...document.querySelectorAll('body > h1, body > p'))
     for (const slot of page.querySelectorAll('.editor')) {
@@ -275,6 +280,8 @@
   }
 
   buildPage()
+  // The docs have no code to run.
+  if (isDocsPage) return
 
   const result = document.querySelector('#result')
   const readBack = document.querySelector('#read-back')

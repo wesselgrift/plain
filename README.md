@@ -136,6 +136,8 @@ Each page shows the code next to the result. You can change the code on the page
 
 ## All the words
 
+The same list is in [docs.html](docs.html), as a page with a table of contents.
+
 ### Remember
 
 | Line | What it does |

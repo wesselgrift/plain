@@ -379,3 +379,144 @@ h1 {
     padding: 0 28px 56px;
   }
 }
+
+/* ---- The docs ---- */
+
+.demos a.docs-link {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.demos a.docs-link:hover,
+.demos a.docs-link[aria-current] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.docs {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px 96px;
+}
+
+.contents {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 2px;
+}
+
+.contents a {
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.contents a:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.docs-text {
+  max-width: 860px;
+}
+
+.docs section {
+  padding-bottom: 40px;
+  scroll-margin-top: 20px;
+}
+
+.docs h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+.docs h3 {
+  margin: 28px 0 0;
+  font-size: 18px;
+}
+
+.docs p,
+.docs li {
+  color: #55524a;
+}
+
+.docs section > p,
+.docs section > ul {
+  max-width: 42em;
+  margin: 10px 0 0;
+}
+
+.docs section > ul {
+  padding-left: 20px;
+}
+
+.docs code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgb(36 35 31 / 0.06);
+  font: 0.86em var(--mono);
+}
+
+.docs pre {
+  margin: 0;
+  font: 13.5px/1.7 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.docs section > pre {
+  margin-top: 14px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.entries {
+  margin-top: 14px;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.entry:first-child {
+  border-top: 0;
+}
+
+.entry p {
+  margin: 0;
+  font-size: 15px;
+}
+
+@media (max-width: 860px) {
+  .docs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .contents {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}

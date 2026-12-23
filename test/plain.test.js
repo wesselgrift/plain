@@ -1491,3 +1491,12 @@ test('each and empty throw plain errors', () => {
   assert.match(errors[1], /"each" only works in remove\(each\)\.from/)
   assert.throws(() => window.empty('cuont'), /Did you mean "count"/)
 })
+
+// ---- The docs ----
+
+test('the docs name each word of Plain', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '..', 'docs.html'), 'utf8')
+  const window = page('')
+  const missing = Object.keys(window.Plain).filter((word) => !new RegExp(`\\b${word}\\b`).test(docs))
+  assert.deepEqual(missing, [])
+})

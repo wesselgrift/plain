@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pages - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Pages</h1>
+  <p>Three pages in one file. The links and the back button work.</p>
+
+  <textarea id="plain-code">
+pages('home', 'menu', 'contact')
+
+when('See the menu').isClicked(set('page').to('menu'))
+</textarea>
+
+  <textarea id="html-code">
+&lt;style>
+  a { margin-right: 12px; color: #5f5f5f; }
+  a.chosen { color: black; font-weight: bold; }
+&lt;/style>
+
+&lt;nav>
+  &lt;a href="#home">Home&lt;/a>
+  &lt;a href="#menu">Menu&lt;/a>
+  &lt;a href="#contact">Contact&lt;/a>
+&lt;/nav>
+
+&lt;div id="home">
+  &lt;h2>Welcome&lt;/h2>
+  &lt;p>We bake bread each morning.&lt;/p>
+  &lt;button>See the menu&lt;/button>
+&lt;/div>
+
+&lt;div id="menu">
+  &lt;h2>Menu&lt;/h2>
+  &lt;p>Bread, cake and coffee.&lt;/p>
+&lt;/div>
+
+&lt;div id="contact">
+  &lt;h2>Contact&lt;/h2>
+  &lt;p>Come by. We are open from 7 to 5.&lt;/p>
+&lt;/div>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

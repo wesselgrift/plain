@@ -27,7 +27,7 @@
       /('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*")/, // 3 text
       /\b(\d+(?:\.\d+)?)\b/, // 4 number
       /\b(const|let|function|return|if|else|for|of|new|true|false|null|undefined)\b/, // 5 keyword
-      /(?<!\.)\b((?:remember|when|showEach|show|increase|decrease|set|add|remove|empty|change|the|theField|countOf|total|mark|choose|every|after|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm|each)\b/, // 6 a Plain word
+      /(?<!\.)\b((?:remember|when|showEach|show|markEach|pages|use|increase|decrease|set|add|remove|empty|change|the|theField|countOf|total|mark|choose|every|after|whenKey)(?=\s*\()|theItem|theText|theChoice|theForm|each)\b/, // 6 a Plain word
       /(?<=\.)([A-Za-z_]\w*)/, // 7 a word after a dot
       /(=>)/, // 8 arrow
     ]
@@ -183,6 +183,9 @@
     ['order', 'Order', 'A menu and a checkbox.'],
     ['hint', 'Hint', 'Something that shows while the mouse is over a button.'],
     ['books', 'Books', 'A list that comes from a file on a server.'],
+    ['scoreboard', 'Scoreboard', 'Two lists share one template, and each row has its own number.'],
+    ['cards', 'Cards', 'One card, used as a tag in the HTML and as a row in a list.'],
+    ['pages', 'Pages', 'Three pages in one file, with links and the back button.'],
   ]
 
   // The start page and the docs lie one folder above the examples.
@@ -300,6 +303,9 @@
       code.innerHTML = (code.dataset.code === 'html' ? colorHtml : colorScript)(code.textContent)
     }
     document.body.classList.add('ready')
+    // The browser looked for the part in the address before this page was built.
+    const part = location.hash && document.getElementById(location.hash.slice(1))
+    if (part) part.scrollIntoView()
   }
 
   buildPage()

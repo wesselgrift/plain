@@ -439,6 +439,27 @@
         const sentence = addSentence(`Remember ${name}. It starts as ${sayValue(value)}.`)
         return { forever: forever(remembered, sentence) }
       },
+      // A value that follows other values: remember("left").as(countOf("todos"))
+      as(value) {
+        done()
+        if (valuesByName.has(name)) {
+          throw problem(`I already remember "${name}". Use another name.`)
+        }
+        if (!rememberedValues.has(value) && typeof value !== 'function') {
+          throw problem(
+            `"as" needs a value to follow, like remember("left").as(countOf("todos")), but I got ${describeType(value)}. ` +
+              'For a value that you set yourself, use .startsAs(...).'
+          )
+        }
+        const result = workedOut(() => readPart(value), name, `the(${quote(name)})`)
+        for (const word of ['set', 'increase', 'decrease', 'add', 'remove', 'change']) {
+          result[word] = () => {
+            throw problem(`I can't change "${name}", because it follows other values.`)
+          }
+        }
+        valuesByName.set(name, result)
+        addSentence(`Remember ${name} as ${sayValue(value)}.`)
+      },
       // A list that Plain loads from a web address. It is empty until the data is there.
       from(address) {
         if (typeof address !== 'string' || address === '') {
@@ -449,7 +470,38 @@
         const remembered = start([])
         const status = makeValue('loading')
         statuses.set(remembered, status)
-        addSentence(`Remember ${name}. Load it from ${quote(address)}.`)
+        const sentence = addSentence(`Remember ${name}. Load it from ${quote(address)}.`)
+        let savesChanges = false
+
+        // Sends the whole value to the address after each change.
+        const startSaving = () => {
+          let isFirst = true
+          let lastSave = 0
+          keepUpToDate(() => {
+            const body = JSON.stringify(remembered.value)
+            // The first run only notes the value that came from the address.
+            if (isFirst) {
+              isFirst = false
+              return
+            }
+            const save = ++lastSave
+            status.set('saving')
+            const options = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body }
+            new Promise((resolve) => resolve(fetch(address, options))).then(
+              (response) => response.ok,
+              () => false
+            ).then((isSaved) => {
+              // An older save that answers late says nothing about the newest one.
+              if (save !== lastSave) return
+              status.set(isSaved ? 'ready' : 'failed')
+              if (!isSaved) {
+                inLine(line, () =>
+                  warn(`I can't save "${name}" to "${address}". The change is on this page only.`)
+                )
+              }
+            })
+          })
+        }
 
         const line = currentLine
         const fail = () => {
@@ -471,6 +523,7 @@
             try {
               status.set('ready')
               remembered.set(loaded.data)
+              if (savesChanges) startSaving()
             } catch (error) {
               // Nothing catches a problem in this step, so show it here.
               if (!error.fromPlain) throw error
@@ -478,6 +531,12 @@
               showOnPage(error.message, error.subject, error.line)
             }
           })
+        return {
+          andSaveChanges() {
+            savesChanges = true
+            sentence.text += ' Save each change there.'
+          },
+        }
       },
       // A list of texts or numbers. Without items, the list starts empty.
       asList(...items) {
@@ -868,23 +927,46 @@
       of(item) {
         done()
         const codeWithItem = `${code}.of(${codeOf(item)})`
-        const doneOf = begin(codeWithItem, '.to(...)')
+        const doneOf = begin(codeWithItem, '.to(...) or .by(...)')
+        // Finds the list that holds the item, and replaces the part of the item.
+        const changeIn = (details, newValue) => {
+          const target = resolve(item, details)
+          const list = [...valuesByName.values()].find(
+            (remembered) => Array.isArray(remembered.value) && remembered.value.includes(target)
+          )
+          if (!list) {
+            throw problem("I can't change this item, because it is not in a list that I remember.")
+          }
+          list.change(target, { [part]: newValue(target) })
+        }
         return {
           to(value) {
             doneOf()
             return action(
-              (details) => {
-                const target = resolve(item, details)
-                const list = [...valuesByName.values()].find(
-                  (remembered) => Array.isArray(remembered.value) && remembered.value.includes(target)
-                )
-                if (!list) {
-                  throw problem("I can't change this item, because it is not in a list that I remember.")
-                }
-                list.change(target, { [part]: resolve(value, details) })
-              },
+              (details) => changeIn(details, () => resolve(value, details)),
               `change ${part} of ${sayValue(item)} to ${sayValue(value)}`,
               `${codeWithItem}.to(${codeOf(value)})`
+            )
+          },
+          // Adds a number to the part: change("count").of(theItem).by(1)
+          by(amount) {
+            doneOf()
+            return action(
+              (details) =>
+                changeIn(details, (target) => {
+                  // An item without the part starts at 0.
+                  const now = target[part] ?? 0
+                  const step = resolve(amount, details)
+                  if (typeof now !== 'number' || typeof step !== 'number') {
+                    const wrong = typeof now !== 'number' ? now : step
+                    throw problem(
+                      `I can't change "${part}" by an amount, because I got ${describeType(wrong)}, not a number.`
+                    )
+                  }
+                  return now + step
+                }),
+              `change ${part} of ${sayValue(item)} by ${sayValue(amount)}`,
+              `${codeWithItem}.by(${codeOf(amount)})`
             )
           },
         }
@@ -1105,7 +1187,8 @@
         isNotEmpty: () => word(() => sizeOf(remembered.value, 'isNotEmpty') > 0, 'is not empty'),
         // For a value that comes from a web address.
         isLoading: () => word(() => statusOf(remembered) === 'loading', 'is loading'),
-        hasFailed: () => word(() => statusOf(remembered) === 'failed', 'did not load'),
+        isSaving: () => word(() => statusOf(remembered) === 'saving', 'is being saved'),
+        hasFailed: () => word(() => statusOf(remembered) === 'failed', 'did not load or save'),
       }
     }
     return testsFor('and', firstTest)
@@ -1173,6 +1256,82 @@
         }
       },
     }
+  }
+
+  // The marks for the rows of lists: { list, className, matches }.
+  const rowMarks = makeValue([])
+
+  // Gives a class to each row whose item passes a test.
+  function markEach(name) {
+    const list = the(name)
+    const code = `markEach(${codeOf(name)})`
+    const done = begin(code, '.as(...)')
+    return {
+      as(className) {
+        done()
+        if (typeof className !== 'string' || className === '' || /\s/.test(className)) {
+          throw problem('"as" needs one class name without spaces, like markEach("todos").as("finished").')
+        }
+        const codeWithClass = `${code}.as(${quote(className)})`
+        const doneAs = begin(codeWithClass, '.where(...)')
+        return {
+          where(part) {
+            doneAs()
+            return partTests(part, codeWithClass, (matches, text) => {
+              rowMarks.set([...rowMarks.value, { list, className, matches }])
+              addSentence(`Mark each row of ${sayValue(list)} as ${quote(className)} where ${text}.`)
+            })
+          },
+        }
+      },
+    }
+  }
+
+  // ---- pages ----
+
+  // Shows one part of the page at a time. The address says which one, so the
+  // back button and links such as <a href="#cart"> work.
+  function pages(...names) {
+    if (names.length === 0 || names.some((name) => typeof name !== 'string')) {
+      throw problem('"pages" needs the names of the parts, like pages("home", "cart").')
+    }
+    if (valuesByName.has('page')) {
+      throw problem('I already remember "page". "pages" needs that name, and it works once per page.')
+    }
+    names.forEach(needsOnPage)
+    const fromAddress = () => {
+      const name = decodeURIComponent(location.hash.slice(1))
+      return names.includes(name) ? name : names[0]
+    }
+    const page = makeValue(fromAddress(), 'page')
+    codes.set(page, 'the("page")')
+    valuesByName.set('page', page)
+    addEventListener('hashchange', () => page.set(fromAddress()))
+    // A click on a link to a part opens it here. So it also works on a page with a <base>.
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest && event.target.closest('a[href^="#"]')
+      const name = link && link.getAttribute('href').slice(1)
+      if (!names.includes(name)) return
+      event.preventDefault()
+      page.set(name)
+    })
+    keepUpToDate(() => {
+      const now = page.value
+      if (!names.includes(now)) {
+        throw problem(`There is no page "${now}".` + didYouMean(String(now), names))
+      }
+      for (const name of names) {
+        for (const element of named(name)) element.style.display = name === now ? '' : 'none'
+        for (const link of document.querySelectorAll(`a[href="#${name}"]`)) {
+          link.classList.toggle('chosen', name === now)
+        }
+      }
+      if (fromAddress() !== now) location.hash = now
+    })
+    addSentence(
+      `The page has the parts ${listOf(names.map(quote))}. Show the part that the address names. ` +
+        'Remember its name as page.'
+    )
   }
 
   // ---- when ----
@@ -1395,10 +1554,10 @@
     const done = begin(`showEach(${codeOf(source)})`, '.in(...)')
     const what = isFunction ? 'a list from a function' : sayValue(the(source))
 
-    const showIn = (read, describe, filter) => (name) => {
+    const showIn = (read, describe, filter, shared) => (name) => {
       done()
       const container = findAll(name)[0]
-      const template = container.querySelector(':scope > template')
+      const template = shared ? shared.template : container.querySelector(':scope > template')
       if (template && template.content.children.length !== 1) {
         throw problem(
           `The <template> in "${name}" must have one element around the whole row, ` +
@@ -1406,10 +1565,10 @@
         )
       }
       addSentence(
-        `Show each item of ${what}${filter} in ${quote(name)}` +
+        `Show each item of ${what}${filter}${shared ? ` as ${quote(shared.name)}` : ''} in ${quote(name)}` +
           (describe ? ', described by a function.' : '.')
       )
-      const list = { name, container, template, describe }
+      const list = { name, container, template, describe, source: isFunction ? null : the(source) }
       let rows = []
       keepUpToDate(() => {
         rows = updateRows(list, rows, read())
@@ -1418,9 +1577,21 @@
 
     const words = (read, filter) => ({
       in: showIn(read, null, filter),
+      // as("product-card") uses the <template> with that id. So lists can share one.
       as(describe) {
+        if (typeof describe === 'string') {
+          const template = document.getElementById(describe)
+          if (!template || template.tagName !== 'TEMPLATE') {
+            throw problem(
+              `"as" needs the id of a <template>, but I can't find <template id="${describe}"> on this page.`
+            )
+          }
+          return { in: showIn(read, null, filter, { name: describe, template }) }
+        }
         if (typeof describe !== 'function') {
-          throw problem(`"as" needs a function, but I got ${describeType(describe)}.`)
+          throw problem(
+            `"as" needs the id of a <template> or a function, but I got ${describeType(describe)}.`
+          )
         }
         return { in: showIn(read, describe, filter) }
       },
@@ -1484,6 +1655,9 @@
         rowItems.set(row.element, item)
       }
       fillRow(list, row.element, item)
+      for (const mark of rowMarks.value) {
+        if (mark.list === list.source) row.element.classList.toggle(mark.className, mark.matches(item))
+      }
       return row
     })
 
@@ -1492,7 +1666,8 @@
     }
 
     // Put the rows in order. A row that is already in the right place does not move.
-    let previous = template
+    // A template that the lists share lies outside the container.
+    let previous = template && template.parentNode === container ? template : null
     for (const row of rows) {
       const expected = previous ? previous.nextSibling : container.firstChild
       if (row.element !== expected) container.insertBefore(row.element, expected)
@@ -1572,6 +1747,67 @@
     }
   }
 
+  // ---- use ----
+
+  // A value on a tag is always text. "3" becomes a number, "true" becomes true.
+  function fromText(text) {
+    if (text === 'true' || text === 'false') return text === 'true'
+    return text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : text
+  }
+
+  // Fills each tag with this name from the <template> with the same id:
+  // <product-card name="Coffee" price="3"></product-card>
+  function use(name) {
+    const template = typeof name === 'string' && name !== '' ? document.getElementById(name) : null
+    if (!template || template.tagName !== 'TEMPLATE') {
+      throw problem(
+        typeof name === 'string'
+          ? `"use" needs the id of a <template>, but I can't find <template id="${name}"> on this page.`
+          : `"use" needs the id of a <template>, like use("product-card"), but I got ${describeType(name)}.`
+      )
+    }
+    if (!name.includes('-')) {
+      throw problem(
+        `A tag of your own needs a "-" in its name, so the browser knows that it is yours. ` +
+          `Use a name such as "${name}-card" in place of "${name}".`
+      )
+    }
+    if (template.content.children.length !== 1) {
+      throw problem(
+        `The <template> "${name}" must have one element around the whole part, ` +
+          `but it has ${template.content.children.length}.`
+      )
+    }
+    addSentence(`Use the template ${quote(name)} for each <${name}> on the page.`)
+
+    const list = { name, template }
+    const filled = new WeakSet()
+    // These say something about the tag itself, not about what is in it.
+    const ownAttributes = ['id', 'class', 'style', 'hidden']
+    keepUpToDate(() => {
+      // Also fill the tags that appear later, such as a tag inside another template.
+      pageAdditions.value
+      for (const tag of document.getElementsByTagName(name)) {
+        if (filled.has(tag)) continue
+        filled.add(tag)
+        if (tag.parentElement && tag.parentElement.closest(name)) {
+          throw problem(`The <template> "${name}" holds a <${name}> itself. That would never end.`)
+        }
+        // Each value on the tag becomes a named part of the item.
+        const item = {}
+        for (const { name: part, value } of tag.attributes) {
+          if (!ownAttributes.includes(part)) item[part] = fromText(value)
+        }
+        const element = template.content.firstElementChild.cloneNode(true)
+        if (Object.keys(item).length > 0) fillRow(list, element, item)
+        rowItems.set(tag, item)
+        // The tag itself takes no room. The page lays out what is in it.
+        if (!tag.style.display) tag.style.display = 'contents'
+        tag.append(element)
+      }
+    })
+  }
+
   // ---- The words ----
 
   const words = {
@@ -1587,6 +1823,9 @@
     show,
     showEach,
     mark,
+    markEach,
+    pages,
+    use,
     increase,
     decrease,
     set,

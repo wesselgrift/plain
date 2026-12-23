@@ -17,7 +17,8 @@ when('More').isClicked(increase('tickets')).onlyIf('tickets').isLessThan(10)
 when('Fewer').isClicked(decrease('tickets'))
 
 show(the('tickets'), ' tickets of €12').in('amount')
-show('Total: €', the('tickets').times(12)).in('total')
+remember('price').as(the('tickets').times(12))
+show('Total: €', the('price')).in('total')
 
 show('Fewer').onlyIf('tickets').isMoreThan(1)
 </textarea>

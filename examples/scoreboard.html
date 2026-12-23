@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scoreboard - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Scoreboard</h1>
+  <p>Two lists share one template. Each player keeps an own number of goals.</p>
+
+  <textarea id="plain-code">
+remember('home').asListOf('name', 'goals').with('Ann', 0).with('Ben', 0)
+remember('away').asListOf('name', 'goals').with('Cas', 0).with('Dee', 0)
+
+showEach('home').as('player').in('home-list')
+showEach('away').as('player').in('away-list')
+
+when('Goal').isClicked(change('goals').of(theItem).by(1))
+
+markEach('home').as('star').where('goals').isMoreThan(2)
+markEach('away').as('star').where('goals').isMoreThan(2)
+
+show(total('goals').of('home'), ' - ', total('goals').of('away')).in('score')
+</textarea>
+
+  <textarea id="html-code">
+&lt;style>
+  .star { color: #b45309; font-weight: bold; }
+&lt;/style>
+
+&lt;h2>Home &lt;span id="score">&lt;/span> Away&lt;/h2>
+
+&lt;template id="player">
+  &lt;li>
+    &lt;span>&lt;span class="name">&lt;/span>: &lt;span class="goals">&lt;/span>&lt;/span>
+    &lt;button>Goal&lt;/button>
+  &lt;/li>
+&lt;/template>
+
+&lt;h3>Home&lt;/h3>
+&lt;ul id="home-list">&lt;/ul>
+
+&lt;h3>Away&lt;/h3>
+&lt;ul id="away-list">&lt;/ul>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

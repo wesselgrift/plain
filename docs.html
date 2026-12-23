@@ -20,6 +20,7 @@
       <a href="#actions">Actions</a>
       <a href="#details">Words for details</a>
       <a href="#show">Show</a>
+      <a href="#pages">Pages</a>
       <a href="#lists">Lists on the page</a>
       <a href="#tests">Tests</a>
       <a href="#check">Check your work</a>
@@ -72,6 +73,8 @@
   .with('Cake', 4)</pre><p>Remembers a list of items with named parts. Each <code>.with(...)</code> adds one item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').asList().forever()</pre><p><code>.forever()</code> keeps the value after the page reloads. It also works after <code>startsAs</code> and <code>asListOf</code>. The value stays in this browser only.</p></div>
 <div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list that Plain loads from a web address.</p></div>
+<div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON.</p></div>
+<div class="entry"><pre data-code="plain">remember('left').as(countOf('todos').where('done').is(false))</pre><p>Gives a name to a value that follows other values. It stays up to date. You cannot set it yourself.</p></div>
 </div>
 <h3>Data from a web address</h3>
 <p>The list starts empty. Plain fills it when the data arrives. Use the tests <code>isLoading</code> and <code>hasFailed</code> to tell the visitor what happens.</p>
@@ -80,7 +83,7 @@
 showEach('books').in('book-list')
 show('Loading the books...').onlyIf('books').isLoading()
 show('The books did not load.').onlyIf('books').hasFailed()</pre>
-<ul><li>The data must be a JSON list.</li><li>A page that you open from your disk cannot load data. Put the page on a web server.</li><li>Plain reads data. It cannot send data to a server.</li></ul>
+<ul><li>The data must be a JSON list.</li><li>A page that you open from your disk cannot load data. Put the page on a web server.</li><li>With <code>.andSaveChanges()</code> Plain also saves. A failed save shows a message, and the change stays on the page only.</li></ul>
       </section>
 
       <section id="values">
@@ -142,6 +145,7 @@ show('The books did not load.').onlyIf('books').hasFailed()</pre>
 <div class="entry"><pre data-code="plain">add('Milk').to('todos')</pre><p>Adds an item to a list.</p></div>
 <div class="entry"><pre data-code="plain">remove(theItem).from('todos')</pre><p>Removes an item from a list.</p></div>
 <div class="entry"><pre data-code="plain">change('done').of(theItem).to(true)</pre><p>Changes one named part of an item in a list.</p></div>
+<div class="entry"><pre data-code="plain">change('goals').of(theItem).by(1)</pre><p>Adds a number to one named part of an item. Use <code>-1</code> to subtract. An item without the part starts at 0.</p></div>
 <div class="entry"><pre data-code="plain">change('done').ofEach('todos').to(true)</pre><p>Changes that part of each item in the list.</p></div>
 <div class="entry"><pre data-code="plain">remove(each).from('todos')</pre><p>Removes each item from the list.</p></div>
 <div class="entry"><pre data-code="plain">remove(each).from('todos').where('done').is(true)</pre><p>Removes each item that passes the test.</p></div>
@@ -175,9 +179,24 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 <div class="entry"><pre data-code="plain">show('Total: ', the('count')).in('total')</pre><p>Puts texts and values in an element, one after the other.</p></div>
 <div class="entry"><pre data-code="plain">show('Reset').onlyIf('count').isMoreThan(0)</pre><p>Shows the element only while the test is true. Otherwise Plain hides it.</p></div>
 <div class="entry"><pre data-code="plain">mark('room').as('dark').onlyIf('light').is('off')</pre><p>Gives the element the class <code>dark</code> only while the test is true.</p></div>
+<div class="entry"><pre data-code="plain">markEach('todos').as('finished').where('done').is(true)</pre><p>Gives each row of the list the class <code>finished</code> while its item passes the test.</p></div>
 </div>
 <p><code>mark</code> changes how something looks. You write the look in the CSS of your page, for example <code>.dark { background: black; }</code>.</p>
 <p>Plain puts content on the page as text, never as HTML. So text that a visitor types cannot break your page.</p>
+      </section>
+
+      <section id="pages">
+<h2>Pages</h2>
+<p>One file can hold more than one page. Give each part an <code>id</code>, and name the parts in one line.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">pages('home', 'menu', 'contact')</pre><p>Shows one of these parts at a time. The first one shows at the start.</p></div>
+<div class="entry"><pre data-code="plain">set('page').to('menu')</pre><p>Opens a part from an action. <code>the('page')</code> stands for the name of the open part.</p></div>
+</div>
+<pre data-code="html">&lt;a href="#menu">Menu&lt;/a>
+
+&lt;div id="home">...&lt;/div>
+&lt;div id="menu">...&lt;/div></pre>
+<ul><li>A link such as <code>&lt;a href="#menu"></code> opens that part.</li><li>The address changes, so the back button works and a visitor can share a link to a part.</li><li>The link to the open part gets the class <code>chosen</code>.</li><li><code>pages</code> works once per file.</li></ul>
       </section>
 
       <section id="lists">
@@ -190,8 +209,29 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 <div class="entry"><pre data-code="plain">showEach('products').sortedBy('price').in('product-list')</pre><p>Shows the items in order of one named part: from low to high, or from A to Z.</p></div>
 <div class="entry"><pre data-code="plain">showEach('fruits').sorted().in('fruit-list')</pre><p>Shows a list of texts or numbers in order.</p></div>
 <div class="entry"><pre data-code="plain">showEach('todos').reversed().in('todo-list')</pre><p>Shows the last item first. After <code>sortedBy</code> it sorts from high to low.</p></div>
+<div class="entry"><pre data-code="plain">showEach('home').as('player').in('home-list')</pre><p>Uses the <code>&lt;template&gt;</code> with the id <code>player</code> for the rows. So more lists can share one template.</p></div>
 </div>
 <p>You can put these words after one another. The list itself keeps its order.</p>
+<h3>A card as a tag</h3>
+<p>A template can also fill a tag of your own. Write the tag in the HTML, with the values on it.</p>
+<div class="card entries">
+<div class="entry"><pre data-code="plain">use('product-card')</pre><p>Fills each <code>&lt;product-card></code> on the page from the <code>&lt;template></code> with the id <code>product-card</code>.</p></div>
+</div>
+<pre data-code="html">&lt;template id="product-card">
+  &lt;div>
+    &lt;b class="name">&lt;/b>
+    &lt;span class="price">&lt;/span>
+    &lt;button>Add to cart&lt;/button>
+  &lt;/div>
+&lt;/template>
+
+&lt;product-card name="Coffee" price="3">&lt;/product-card>
+&lt;product-card name="Cake" price="4">&lt;/product-card></pre>
+<ul><li>Each value on the tag goes in the element with the same class.</li><li>The name of the tag needs a <code>-</code> in it.</li><li>A button in the tag knows the values of its tag. So <code>add(theItem).to('cart')</code> works.</li><li>The same template works in <code>showEach(...).as('product-card')</code>.</li><li>A template can hold the tag of another template.</li><li>The values on a tag are fixed. For values that change, use a list.</li></ul>
+<h3>Values per row</h3>
+<p>Each item keeps its own parts. So each row can have its own number, and its own look.</p>
+<pre data-code="plain">when('Goal').isClicked(change('goals').of(theItem).by(1))
+markEach('home').as('star').where('goals').isMoreThan(2)</pre>
 <h3>Simple rows</h3>
 <p>A list of texts needs no extra HTML. Each row becomes an <code>&lt;li&gt;</code> with that text.</p>
 <pre data-code="html">&lt;ul id="fruit-list"&gt;&lt;/ul&gt;</pre>
@@ -220,7 +260,8 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 <div class="entry"><pre data-code="plain">.isEmpty()</pre><p>The list or the text is empty.</p></div>
 <div class="entry"><pre data-code="plain">.isNotEmpty()</pre><p>The list or the text is not empty.</p></div>
 <div class="entry"><pre data-code="plain">.isLoading()</pre><p>The list from a web address is not there yet.</p></div>
-<div class="entry"><pre data-code="plain">.hasFailed()</pre><p>The list from a web address did not load.</p></div>
+<div class="entry"><pre data-code="plain">.hasFailed()</pre><p>The list from a web address did not load, or a change was not saved.</p></div>
+<div class="entry"><pre data-code="plain">.isSaving()</pre><p>Plain sends a change to the web address, and the answer is not there yet.</p></div>
 </div>
 <h3>More than one test</h3>
 <div class="card entries">
@@ -263,7 +304,7 @@ showEach('todos').as((todo) =&gt; todo.task.toUpperCase()).in('todo-list')</pre>
 <div class="entry"><pre data-code="plain">the('todos').add(item)</pre><p>Adds an item. <code>.remove(item)</code> removes it.</p></div>
 <div class="entry"><pre data-code="plain">the('todos').change(item, { done: true })</pre><p>Replaces the item with a copy that has these changes. Its row stays on the page.</p></div>
 <div class="entry"><pre data-code="plain">showEach('todos').as(describe).in('list')</pre><p><code>describe</code> gets an item. It returns a text, or an object from CSS selector to text.</p></div>
-<div class="entry"><pre data-code="plain">const plain = Plain.withoutGlobalNames()</pre><p>Plain adds 25 global names, such as <code>set</code>, <code>add</code> and <code>show</code>. This call gives them back. Then you write <code>plain.set(...)</code>.</p></div>
+<div class="entry"><pre data-code="plain">const plain = Plain.withoutGlobalNames()</pre><p>Plain adds 28 global names, such as <code>set</code>, <code>add</code> and <code>show</code>. This call gives them back. Then you write <code>plain.set(...)</code>.</p></div>
 </div>
 <ul><li>A function action gets the item of the row. After <code>isTyped</code> it gets the text first, after <code>isChanged</code> the choice, after <code>isSubmitted</code> the form.</li><li>Plain is one classic script without dependencies. It needs no build step.</li><li>Lists are replaced, never changed in place. Plain matches rows by item, so focus and typed text survive an update.</li></ul>
       </section>

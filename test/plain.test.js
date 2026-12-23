@@ -1186,7 +1186,7 @@ test('change throws plain errors', async () => {
   assert.match(errors[0], /"theItem" only works for something inside a row of a list/)
   assert.throws(() => window.change(5), /"change" needs the name of a part/)
   await later(window)
-  assert.match(messages[0], /This line is not finished: change\("done"\)\.of\(theItem\) It needs \.to\(\.\.\.\) after it/)
+  assert.match(messages[0], /This line is not finished: change\("done"\)\.of\(theItem\) It needs \.to\(\.\.\.\) or \.by\(\.\.\.\) after it/)
 })
 
 // ---- Problems name their line ----
@@ -1499,4 +1499,231 @@ test('the docs name each word of Plain', () => {
   const window = page('')
   const missing = Object.keys(window.Plain).filter((word) => !new RegExp(`\\b${word}\\b`).test(docs))
   assert.deepEqual(missing, [])
+})
+
+// ---- Named values that follow other values ----
+
+test('remember().as() gives a name to a value that follows other values', () => {
+  const window = page('<p id="a"></p><p id="b">b</p><button>Go</button>')
+  const errors = pageErrors(window)
+  run(window, todosCode + `
+    remember('done-count').as(countOf('todos').where('done').is(true))
+    remember('double').as(the('done-count').times(2))
+    show(the('done-count'), ' done, double is ', the('double')).in('a')
+    show('b').onlyIf('done-count').isMoreThan(1)
+    when('Go').isClicked(set('done-count').to(5))
+  `)
+  assert.equal(text(window, '#a'), '1 done, double is 2')
+  assert.equal(isShown(window, '#b'), false)
+  window.the('todos').change(window.the('todos').value[1], { done: true })
+  assert.equal(text(window, '#a'), '2 done, double is 4')
+  assert.equal(isShown(window, '#b'), true)
+
+  click(window, 'button')
+  assert.match(errors[0], /I can't change "done-count", because it follows other values/)
+  assert.throws(() => window.remember('x').as(5), /"as" needs a value to follow/)
+  assert.throws(() => window.remember('double').as(window.the('todos')), /I already remember "double"/)
+  assert.deepEqual([...window.Plain.explain()].slice(1, 3), [
+    'Remember done-count as the number of todos where done is true.',
+    'Remember double as done-count times 2.',
+  ])
+})
+
+// ---- Shared templates and values per item ----
+
+test('lists share one template, and each row has its own values', () => {
+  const window = page(`
+    <template id="card"><li><b class="name"></b> <i class="count"></i> <button>Add</button></li></template>
+    <ul id="fruit"></ul>
+    <ul id="tools"></ul>
+  `)
+  run(window, `
+    remember('fruit').asListOf('name', 'count').with('Apple', 0).with('Pear', 3)
+    remember('tools').asListOf('name').with('Saw')
+    showEach('fruit').as('card').in('fruit')
+    showEach('tools').as('card').in('tools')
+    when('Add').isClicked(change('count').of(theItem).by(1))
+    markEach('fruit').as('many').where('count').isMoreThan(3)
+  `)
+  assert.deepEqual(texts(window, '#fruit .name'), ['Apple', 'Pear'])
+  assert.deepEqual(texts(window, '#tools .name'), ['Saw'])
+  const rows = [...window.document.querySelectorAll('li')]
+  const classes = () => rows.map((row) => row.className)
+  assert.deepEqual(classes(), ['', '', ''])
+
+  for (const row of [rows[1], rows[2], rows[2]]) row.querySelector('button').click()
+  assert.deepEqual(texts(window, '.count'), ['0', '4', '2'])
+  assert.deepEqual(classes(), ['', 'many', ''], 'the mark is only for rows of fruit')
+  assert.deepEqual([...window.document.querySelectorAll('li')], rows, 'the rows stay')
+  assert.deepEqual([...window.Plain.explain()].slice(2), [
+    'Show each item of fruit as "card" in "fruit".',
+    'Show each item of tools as "card" in "tools".',
+    'When "Add" is clicked, change count of the item of that row by 1.',
+    'Mark each row of fruit as "many" where count is more than 3.',
+  ])
+})
+
+test('shared templates and by throw plain errors', () => {
+  const window = page('<ul id="list"><template><li><b class="name"></b><button>Add</button></li></template></ul><p id="p"></p>')
+  const errors = pageErrors(window)
+  run(window, `
+    remember('fruit').asListOf('name').with('Apple')
+    showEach('fruit').in('list')
+    when('Add').isClicked(change('name').of(theItem).by(1))
+  `)
+  click(window, 'button')
+  assert.match(errors[0], /I can't change "name" by an amount, because I got text, not a number/)
+  assert.throws(() => window.showEach('fruit').as('p'), /I can't find <template id="p">/)
+  assert.throws(() => window.showEach('fruit').as(5), /needs the id of a <template> or a function/)
+  assert.throws(() => window.markEach('fruit').as('two words'), /needs one class name/)
+})
+
+// ---- pages ----
+
+test('pages shows one part, and follows the address and the back button', async () => {
+  const window = page(`
+    <a href="#home">Home</a> <a href="#cart">Cart</a>
+    <div id="home">h</div><div id="cart">c</div><div id="about">a</div>
+    <button>Checkout</button><p id="where"></p>
+  `)
+  run(window, `
+    pages('home', 'cart', 'about')
+    when('Checkout').isClicked(set('page').to('cart'))
+    show('You are at ', the('page')).in('where')
+  `)
+  const shown = () => ['#home', '#cart', '#about'].filter((id) => isShown(window, id)).join()
+  const chosen = () => [...window.document.querySelectorAll('a.chosen')].map((a) => a.textContent).join()
+  assert.deepEqual([shown(), chosen(), window.location.hash], ['#home', 'Home', ''])
+
+  click(window, 'button')
+  assert.deepEqual([shown(), chosen(), window.location.hash], ['#cart', 'Cart', '#cart'])
+  assert.equal(text(window, '#where'), 'You are at cart')
+
+  // A link, or the back button, changes the address.
+  window.location.hash = 'about'
+  await later(window, 5)
+  assert.deepEqual([shown(), window.the('page').value], ['#about', 'about'])
+  window.location.hash = 'nothing'
+  await later(window, 5)
+  assert.equal(shown(), '#home', 'an unknown address shows the first page')
+
+  assert.throws(() => window.the('page').set('crat'), /There is no page "crat"\. Did you mean "cart"/)
+  assert.throws(() => window.pages('home'), /I already remember "page"/)
+  assert.throws(() => window.pages(), /"pages" needs the names of the parts/)
+  assert.match(window.Plain.explain()[0], /The page has the parts "home", "cart" and "about"/)
+})
+
+// ---- Saving to a server ----
+
+test('andSaveChanges sends each change to the address', async () => {
+  const window = page('<p id="s">Saving...</p><p id="bad">Failed</p>')
+  const messages = warnings(window)
+  const calls = []
+  let isUp = true
+  window.fetch = async (address, options = {}) => {
+    calls.push([options.method || 'GET', address, options.body])
+    return { ok: isUp, json: async () => ['Milk'] }
+  }
+  run(window, `
+    remember('todos').from('/todos').andSaveChanges()
+    show('s').onlyIf('todos').isSaving()
+    show('bad').onlyIf('todos').hasFailed()
+  `)
+  await later(window, 5)
+  assert.deepEqual(calls, [['GET', '/todos', undefined]], 'loading does not save')
+
+  window.the('todos').add('Bread')
+  assert.equal(isShown(window, '#s'), true)
+  await later(window, 5)
+  assert.deepEqual(calls[1], ['PUT', '/todos', '["Milk","Bread"]'])
+  assert.deepEqual([isShown(window, '#s'), isShown(window, '#bad')], [false, false])
+
+  isUp = false
+  window.the('todos').add('Tea')
+  await later(window, 5)
+  assert.deepEqual([isShown(window, '#s'), isShown(window, '#bad')], [false, true])
+  assert.match(messages[0], /I can't save "todos" to "\/todos"\. The change is on this page only\./)
+  assert.equal(window.Plain.explain()[0], 'Remember todos. Load it from "/todos". Save each change there.')
+})
+
+test('a list that did not load is never saved', async () => {
+  const window = page('')
+  warnings(window)
+  const calls = []
+  window.fetch = async (address, options = {}) => {
+    calls.push(options.method || 'GET')
+    return { ok: false }
+  }
+  run(window, `remember('todos').from('/todos').andSaveChanges()`)
+  await later(window, 5)
+  window.the('todos').add('Bread')
+  await later(window, 5)
+  assert.deepEqual(calls, ['GET'])
+})
+
+// ---- use ----
+
+test('use fills each tag of your own from a template', async () => {
+  const window = page(`
+    <template id="product-card"><div class="card"><b class="name"></b> <i class="price"></i> <button>Buy</button></div></template>
+    <template id="shop-row"><li><span class="x"></span><product-card name="Tea" price="2"></product-card></li></template>
+    <product-card name="Coffee" price="3" sale="true" class="first"></product-card>
+    <product-card name="Cake" price="4"></product-card>
+    <product-card></product-card>
+    <ul id="cart"></ul>
+    <ul id="rows"></ul>
+    <p id="total"></p>
+  `)
+  const messages = warnings(window)
+  run(window, `
+    use('product-card')
+    remember('cart').asList()
+    remember('rows').asListOf('x').with(1)
+    when('Buy').isClicked(add(theItem).to('cart'))
+    showEach('cart').as('product-card').in('cart')
+    showEach('rows').as('shop-row').in('rows')
+    show(total('price').of('cart')).in('total')
+  `)
+  const tags = [...window.document.querySelectorAll('body > product-card')]
+  assert.deepEqual(tags.map((tag) => tag.textContent.replace(/\s+/g, ' ').trim()), [
+    'Coffee 3 Buy',
+    'Cake 4 Buy',
+    'Buy',
+  ])
+
+  // A button in a tag knows the values of its tag. Numbers are numbers.
+  tags[0].querySelector('button').click()
+  tags[1].querySelector('button').click()
+  assert.equal(text(window, '#total'), '7')
+  assert.equal(window.the('cart').value[0].sale, true)
+  assert.equal(window.the('cart').value[0].class, undefined)
+  assert.deepEqual(texts(window, '#cart .name'), ['Coffee', 'Cake'], 'the same template fills a list')
+
+  // A tag inside another template is filled when its row appears.
+  await later(window, 5)
+  assert.equal(text(window, '#rows .name'), 'Tea')
+
+  // A tag that appears later is filled too.
+  window.document.body.insertAdjacentHTML('beforeend', '<product-card name="Pie" price="5"></product-card>')
+  await later(window, 5)
+  assert.equal(window.document.querySelector('body > product-card:last-of-type .name').textContent, 'Pie')
+  assert.equal(tags[0].querySelectorAll('.card').length, 1, 'a tag is filled once')
+  assert.deepEqual(messages, [])
+  assert.equal(window.Plain.explain()[0], 'Use the template "product-card" for each <product-card> on the page.')
+})
+
+test('use throws plain errors', () => {
+  const window = page(`
+    <template id="card"><b class="name"></b></template>
+    <template id="two-card"><b></b><i></i></template>
+    <template id="loop-card"><div><loop-card></loop-card></div></template>
+    <loop-card></loop-card>
+    <p id="some-text"></p>
+  `)
+  assert.throws(() => window.use('nothing-card'), /I can't find <template id="nothing-card">/)
+  assert.throws(() => window.use('some-text'), /I can't find <template id="some-text">/)
+  assert.throws(() => window.use(5), /"use" needs the id of a <template>, like use\("product-card"\)/)
+  assert.throws(() => window.use('card'), /needs a "-" in its name.*"card-card"/)
+  assert.throws(() => window.use('two-card'), /must have one element around the whole part, but it has 2/)
+  assert.throws(() => window.use('loop-card'), /holds a <loop-card> itself/)
 })

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cards - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Cards</h1>
+  <p>One card, written once. The HTML uses it three times as a tag, and a list uses it too.</p>
+
+  <textarea id="plain-code">
+use('person-card')
+
+remember('team').asList()
+when('Pick').isClicked(add(theItem).to('team'))
+
+showEach('team').as('person-card').in('team-list')
+show('Your team: ', countOf('team')).in('count')
+</textarea>
+
+  <textarea id="html-code">
+&lt;style>
+  .person {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px; margin: 8px 0;
+    border: 1px solid #ddd; border-radius: 10px;
+  }
+  .role { color: gray; margin-right: auto; }
+  #team-list button { display: none; }
+&lt;/style>
+
+&lt;template id="person-card">
+  &lt;div class="person">
+    &lt;b class="name">&lt;/b>
+    &lt;span class="role">&lt;/span>
+    &lt;button>Pick&lt;/button>
+  &lt;/div>
+&lt;/template>
+
+&lt;person-card name="Ann" role="Design">&lt;/person-card>
+&lt;person-card name="Ben" role="Code">&lt;/person-card>
+&lt;person-card name="Cas" role="Words">&lt;/person-card>
+
+&lt;h3 id="count">&lt;/h3>
+&lt;div id="team-list">&lt;/div>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

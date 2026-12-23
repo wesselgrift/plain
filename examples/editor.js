@@ -230,7 +230,7 @@
     <div class="stage">
     <div class="columns start-columns">
       <section class="card">
-        <div class="card-title">You write a story</div>
+        <div class="card-title">Your turn. Change this</div>
         <div class="editor" data-field="plain-code"></div>
       </section>
       <section class="card">
@@ -261,14 +261,6 @@
     const page = document.createElement('div')
     page.className = 'page'
     page.innerHTML = `
-      <header class="top">
-        <a class="logo" href="${rootFolder}index.html">Plain</a>
-        <nav class="links" aria-label="Pages">
-          <a href="${examplesFolder}index.html"${current(isInFolder)}>Examples</a>
-          <a href="${rootFolder}docs.html"${current(pageKind === 'docs')}>Docs</a>
-        </nav>
-        <a class="button dark small" href="${plainFile}" download>Download</a>
-      </header>
       <div class="intro">
         ${isExample ? '<p class="crumbs"><a href="index.html">Examples</a> /</p>' : ''}
       </div>
@@ -292,7 +284,22 @@
           : ''
       }
     `
-    page.querySelector('.intro').append(...document.querySelectorAll('body > h1, body > p'))
+    const intro = page.querySelector('.intro')
+    intro.append(...document.querySelectorAll('body > h1, body > p'))
+    if (isStartPage) {
+      // The text of the start page stands above a skyline of squares.
+      const text = document.createElement('div')
+      text.className = 'hero-text'
+      text.append(...intro.childNodes)
+      intro.append(text)
+      intro.insertAdjacentHTML('beforeend', '<div class="skyline" data-skyline></div>')
+    } else {
+      const [color, sprite] = { docs: ['teal', 'check'], examples: ['blue', 'star'] }[pageKind] || ['indigo', 'bubble']
+      intro.insertAdjacentHTML(
+        'beforeend',
+        `<div class="intro-art" data-pixels="${color}" aria-hidden="true"><i data-sprite="${sprite}"></i></div>`
+      )
+    }
     for (const slot of page.querySelectorAll('.editor')) {
       const field = document.getElementById(slot.dataset.field)
       field.spellcheck = false
@@ -301,6 +308,55 @@
       slot.append(field)
     }
     document.body.prepend(page)
+
+    // The top bar lies outside the frame, so its line runs across the whole window.
+    const top = document.createElement('header')
+    top.className = 'top'
+    top.innerHTML = `
+      <a class="logo" href="${rootFolder}index.html"><i data-sprite="logo"></i>Plain</a>
+      <nav class="links" aria-label="Pages">
+        <a href="${examplesFolder}index.html"${current(isInFolder)}>Examples</a>
+        <a href="${rootFolder}docs.html"${current(pageKind === 'docs')}>Docs</a>
+      </nav>
+      <a class="top-cta" href="${plainFile}" download>Download <span aria-hidden="true">↓</span></a>
+    `
+    document.body.prepend(top)
+
+    const foot = document.createElement('footer')
+    foot.className = 'foot'
+    foot.innerHTML = `
+      <div class="foot-cols">
+        <div>
+          <small>Plain</small>
+          <a href="${rootFolder}index.html">Start</a>
+          <a href="${examplesFolder}index.html">Examples</a>
+          <a href="${rootFolder}docs.html">Docs</a>
+        </div>
+        <div>
+          <small>Get it</small>
+          <a href="${plainFile}" download>Download plain.js</a>
+          <a href="${rootFolder}llms.txt">llms.txt, for your AI</a>
+        </div>
+        <div>
+          <small>Good first reads</small>
+          <a href="${examplesFolder}counter.html">Counter</a>
+          <a href="${examplesFolder}todo.html">Todo list</a>
+          <a href="${examplesFolder}weather.html">Weather</a>
+          <a href="${examplesFolder}sheet.html">Sheet</a>
+        </div>
+      </div>
+      <div class="foot-art" data-skyline="flat" data-cell="56">
+        ${wordmark()}
+        <p class="foot-note">One file. No build step. No semicolons were harmed.</p>
+      </div>
+    `
+    document.body.append(foot)
+
+    // On the start page, the film and the live stage have their own places.
+    const film = document.querySelector('.film-wrap')
+    if (film) intro.after(film)
+    const trySlot = document.querySelector('#try-slot')
+    if (trySlot) trySlot.replaceWith(page.querySelector('.stage'))
     // Code that is only shown, not run, gets the same colors.
     for (const code of document.querySelectorAll('pre[data-code]')) {
       code.innerHTML = (code.dataset.code === 'html' ? colorHtml : colorScript)(code.textContent)
@@ -311,7 +367,182 @@
     if (part) part.scrollIntoView()
   }
 
+  // ---- Decoration ----
+
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  // Small drawings, one letter per square. A dot is an empty square.
+  const spriteColors = { y: '#c9ffe2', a: '#6cf0b6', o: '#4c93ff', f: '#4c93ff', r: '#5a54f0', w: '#f4f7fb', k: '#0b0e14', g: '#c9ffe2', b: '#9cc4ff' }
+  const sprites = {
+    logo: ['aaaaaa', '......', 'oooo..', '......', 'rrrrr.'],
+    bubble: ['.wwwwwww.', 'wwwwwwwww', 'wwfwfwfww', 'wwwwwwwww', '.wwwwwww.', '..ww.....', '.ww......'],
+    heart: ['.rr.rr.', 'rrrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'],
+    star: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '.yyyyy.', '.yy.yy.', '.y...y.'],
+    check: ['......g', '.....gg', 'g...gg.', 'gg.gg..', '.ggg...', '..g....'],
+    book: ['.bbbbbbb', 'bwwwwwwb', 'bwkkkwwb', 'bwwwwwwb', 'bwkkkkwb', 'bwwwwwwb', 'bbbbbbbb'],
+    robot: ['..a..a..', '.wwwwww.', '.wkwwkw.', '.wwwwww.', '.wkkkkw.', '.wwwwww.', '..w..w..'],
+    cursor: ['k.......', 'kk......', 'kok.....', 'kook....', 'koook...', 'kooook..', 'koooook.', 'kookkkk.', 'kok.....', 'kk......'],
+  }
+
+  function squares(rows, color) {
+    let marks = ''
+    rows.forEach((row, y) => {
+      ;[...row].forEach((letter, x) => {
+        if (letter !== '.') marks += `<rect x="${x}" y="${y}" width="1.02" height="1.02" fill="${color(letter)}"/>`
+      })
+    })
+    return `viewBox="0 0 ${rows[0].length} ${rows.length}" aria-hidden="true">${marks}</svg>`
+  }
+
+  // The name of the library in large squares.
+  function wordmark() {
+    const letters = {
+      P: ['1111.', '1...1', '1...1', '1111.', '1....', '1....', '1....'],
+      L: ['1....', '1....', '1....', '1....', '1....', '1....', '11111'],
+      A: ['.111.', '1...1', '1...1', '11111', '1...1', '1...1', '1...1'],
+      I: ['11111', '..1..', '..1..', '..1..', '..1..', '..1..', '11111'],
+      N: ['1...1', '11..1', '1.1.1', '1..11', '1...1', '1...1', '1...1'],
+    }
+    const rows = letters.P.map((_, y) => [...'PLAIN'].map((letter) => letters[letter][y]).join('.'))
+    return '<svg class="wordmark" ' + squares(rows, () => '#0b0e14')
+  }
+
+  function drawSprites() {
+    for (const place of document.querySelectorAll('[data-sprite]')) {
+      place.outerHTML = '<svg class="sprite" ' + squares(sprites[place.dataset.sprite], (letter) => spriteColors[letter])
+    }
+  }
+
+  // Puts a canvas behind the content of an element, and paints it again when the size changes.
+  function canvasBehind(holder, paint) {
+    const canvas = document.createElement('canvas')
+    canvas.className = 'pixels'
+    holder.prepend(canvas)
+    const fit = () => {
+      canvas.width = Math.max(1, Math.round(holder.clientWidth))
+      canvas.height = Math.max(1, Math.round(holder.clientHeight))
+      paint(canvas.getContext('2d'), canvas.width, canvas.height, true)
+    }
+    new ResizeObserver(fit).observe(holder)
+    return () => paint(canvas.getContext('2d'), canvas.width, canvas.height, false)
+  }
+
+  // A field of squares in shades of one color. A few squares change now and then.
+  const pixelColors = { mint: [154, 62, 50], teal: [177, 62, 42], blue: [216, 88, 60], indigo: [243, 78, 62], coral: [6, 80, 58] }
+  function paintPixels(holder) {
+    const [hue, strength, light] = pixelColors[holder.dataset.pixels]
+    const size = Number(holder.dataset.cell) || 40
+    const shade = () => Math.round((Math.random() - 0.5) * 4) * 3
+    let columns = 0
+    let shades = []
+    const draw = (context, index) => {
+      context.fillStyle = `hsl(${hue} ${strength}% ${light + shades[index]}%)`
+      context.fillRect((index % columns) * size, Math.floor(index / columns) * size, size, size)
+    }
+    const repaint = canvasBehind(holder, (context, width, height, isNewSize) => {
+      if (isNewSize) {
+        columns = Math.ceil(width / size)
+        shades = Array.from({ length: columns * Math.ceil(height / size) }, shade)
+        shades.forEach((_, index) => draw(context, index))
+        return
+      }
+      for (let count = 0; count < 3; count++) {
+        const index = Math.floor(Math.random() * shades.length)
+        shades[index] = shade()
+        draw(context, index)
+      }
+    })
+    if (!isStill) setInterval(repaint, 200)
+  }
+
+  // Columns of squares in the colors of a sunset. They are high at the sides and low in the middle.
+  function paintSkyline(holder) {
+    const bands = ['#c9ffe2', '#6cf0b6', '#2fd0c8', '#4c93ff', '#5a54f0']
+    const size = Number(holder.dataset.cell) || 44
+    const isFlat = holder.dataset.skyline === 'flat'
+    let time = 0
+    const repaint = canvasBehind(holder, (context, width, height) => {
+      const columns = Math.ceil(width / size)
+      const rows = Math.floor(height / size)
+      context.clearRect(0, 0, width, height)
+      for (let column = 0; column < columns; column++) {
+        const fromMiddle = Math.abs((column + 0.5) / columns - 0.5) * 2
+        const wave = Math.sin(column * 1.7 + time) * 1.1 + Math.sin(column * 0.6 - time * 0.7)
+        const top = Math.round((isFlat ? rows * 0.42 : 2 + fromMiddle ** 1.7 * (rows - 3)) + wave)
+        bands.forEach((color, band) => {
+          const high = Math.max(top - band, isFlat ? bands.length - band : 0)
+          if (high <= 0) return
+          context.fillStyle = color
+          context.fillRect(column * size, height - high * size, size, high * size)
+        })
+      }
+    })
+    if (!isStill) {
+      setInterval(() => {
+        time += 0.3
+        repaint()
+      }, 550)
+    }
+  }
+
+  function decorate() {
+    drawSprites()
+    document.querySelectorAll('[data-pixels]').forEach(paintPixels)
+    document.querySelectorAll('[data-skyline]').forEach(paintSkyline)
+
+    // The words walk by without an end: the second copy follows the first.
+    for (const marquee of document.querySelectorAll('.marquee')) {
+      const copy = marquee.firstElementChild.cloneNode(true)
+      copy.setAttribute('aria-hidden', 'true')
+      marquee.append(copy)
+    }
+
+    // One by one, strike the things that you do not have to learn.
+    const chips = [...document.querySelectorAll('.chips span')]
+    if (chips.length > 0 && isStill) chips.forEach((chip) => chip.classList.add('is-gone'))
+    if (chips.length > 0 && !isStill) {
+      const order = chips.map((chip, index) => index).sort(() => Math.random() - 0.5)
+      let step = 0
+      setInterval(() => {
+        if (step === order.length + 6) {
+          chips.forEach((chip) => chip.classList.remove('is-gone'))
+          step = 0
+          return
+        }
+        if (step < order.length) chips[order[step]].classList.add('is-gone')
+        step++
+      }, 450)
+    }
+
+    // The list at the side shows which part is on the screen.
+    const tabs = [...document.querySelectorAll('.side-tabs a')]
+    if (tabs.length > 0) {
+      const watcher = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue
+            tabs.forEach((tab) => tab.classList.toggle('is-on', tab.hash === `#${entry.target.id}`))
+          }
+        },
+        { rootMargin: '-45% 0px -45% 0px' }
+      )
+      document.querySelectorAll('.feature').forEach((feature) => watcher.observe(feature))
+    }
+  }
+
+  // The HTML of a page that runs Plain code. The result frame and the film use it.
+  const resultPage = (html, code, last = '') =>
+    `<!doctype html><style>${resultStyle}</style><body>` +
+    html +
+    `<script>${showOtherErrors}<\/script>` +
+    `<script src="${plainFile}"><\/script>` +
+    `<script>${code}<\/script>` +
+    `<script>${last}<\/script>`
+
+  window.PlainSite = { colorScript, resultPage, isStill }
+
   buildPage()
+  decorate()
   // Only the start page and the examples have code to run.
   if (!isStartPage && !isExample) return
 
@@ -332,13 +563,7 @@
   const startAgain = document.querySelector('#start-again')
 
   function run() {
-    result.srcdoc =
-      `<!doctype html><style>${resultStyle}</style><body>` +
-      htmlEditor.code +
-      `<script>${showOtherErrors}<\/script>` +
-      `<script src="${plainFile}"><\/script>` +
-      `<script>${plainEditor.code}<\/script>` +
-      `<script>${sendReadBack}<\/script>`
+    result.srcdoc = resultPage(htmlEditor.code, plainEditor.code, sendReadBack)
     startAgain.hidden = !plainEditor.isChanged && !htmlEditor.isChanged
   }
 

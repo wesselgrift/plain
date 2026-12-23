@@ -8,10 +8,41 @@
 </head>
 <body data-page="start">
   <p class="badge"><a href="docs.html"><b>New</b> Now without if statements <span aria-hidden="true">&rarr;</span></a></p>
-  <h1>The library for people who <span class="blue">hate</span> <span class="purple">syntax</span>.</h1>
-  <p>Plain is code that reads like a bedtime story. You write what the page must do. Plain reads it back in English, to prove it listened. Go on, change the code.</p>
+  <h1>The library for people <i data-sprite="bubble"></i> who hate syntax.</h1>
+  <p>Plain is code that reads like a bedtime story. You write what the page must do. Plain reads it back in English, to prove it listened.</p>
   <p class="actions"><a class="button dark" href="plain.js" download>Download plain.js</a> <a class="button" href="examples/index.html">See the examples</a></p>
   <p class="for-ai">Using an AI? Give it <a href="llms.txt">llms.txt</a>. It holds every word of Plain.</p>
+
+  <div class="film-wrap">
+    <div class="film" aria-label="A short film: someone writes three lines of Plain, and the page works.">
+      <div class="film-bar">
+        <b>Plain, the film</b>
+        <span class="film-caption" aria-live="off"></span>
+        <button type="button" class="film-toggle">Pause</button>
+      </div>
+      <div class="film-body">
+        <div class="film-pane">
+          <small>You write</small>
+          <pre class="film-code"></pre>
+        </div>
+        <div class="film-pane">
+          <small>Plain reads it back</small>
+          <ol class="film-sentences"></ol>
+        </div>
+        <div class="film-pane">
+          <small>The page</small>
+          <iframe title="The page in the film" tabindex="-1"></iframe>
+          <div class="film-cursor"><i data-sprite="cursor"></i></div>
+        </div>
+      </div>
+      <div class="film-progress" aria-hidden="true">
+        <span>1. Write</span>
+        <span>2. Click</span>
+        <span>3. Make a typo</span>
+        <span>4. Fix it</span>
+      </div>
+    </div>
+  </div>
 
   <textarea id="plain-code">
 remember('count').startsAs(0)
@@ -26,12 +57,124 @@ show('Clicks: ', the('count')).in('total')
 </textarea>
 
   <main class="more">
-    <p class="eyebrow">Before and after</p>
-    <h2>The same counter, two ways</h2>
-    <p>One of these you can read to a child.</p>
-    <div class="sayings">
-      <section class="card">
-        <pre data-code="plain">let count = 0
+    <div class="marquee" aria-label="Some words of Plain">
+      <div>
+        <span>remember</span><span>when</span><span>isClicked</span><span>show</span><span>onlyIf</span><span>showEach</span><span>sortedBy</span><span>add</span><span>remove</span><span>increase</span><span>every second</span><span>after</span><span>whenKey</span><span>pages</span><span>use</span><span>fromSheet</span><span>forever</span><span>theItem</span><span>countOf</span><span>total</span>
+      </div>
+    </div>
+
+    <section class="unlearn">
+      <div class="band-head">
+        <p class="eyebrow">Things you can skip</p>
+        <h2>Nobody should need all of this to make a button work.</h2>
+        <p>Plain has 29 words. None of them is on this list.</p>
+      </div>
+      <div class="chips" aria-hidden="true">
+        <div><span>useState</span><span>=&gt;</span><span>npm install</span><span>addEventListener</span><span>webpack</span><span>;</span></div>
+        <div><span>querySelector</span><span>async / await</span><span>{ }</span><span>useEffect</span><span>node_modules</span></div>
+        <div><span>for (let i = 0; …)</span><span>this</span><span>JSX</span><span>undefined is not a function</span><span>if / else</span></div>
+        <div><span>closures</span><span>`${}`</span><span>tsconfig.json</span><span>.map()</span><span>build step</span><span>===</span></div>
+      </div>
+    </section>
+
+    <section class="features">
+      <nav class="side-tabs" aria-label="What Plain does">
+        <a href="#sentences" class="is-on">Sentences</a>
+        <a href="#read-back-part">The read-back</a>
+        <a href="#lists">Lists and cards</a>
+        <a href="#data">Data</a>
+      </nav>
+      <div class="feature-list">
+        <article class="feature" id="sentences">
+          <div class="feature-text">
+            <h3>You write sentences. Plain does the work.</h3>
+            <p>Each line says one thing. No variables, no brackets inside brackets. If you can read it aloud, it is correct.</p>
+            <a class="arrow-link" href="docs.html">Read the docs</a>
+          </div>
+          <div class="panel" data-pixels="mint">
+            <div class="window">
+              <small>light-switch.html</small>
+              <pre data-code="plain">remember('light').startsAs('on')
+
+when('Turn the light off')
+  .isClicked(set('light').to('off'))
+
+mark('room').as('dark').onlyIf('light').is('off')</pre>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature" id="read-back-part">
+          <div class="feature-text">
+            <h3>Plain reads it back. In English.</h3>
+            <p>Each line of code becomes one sentence. So you can check that Plain understood you, before you trust it.</p>
+            <a class="arrow-link" href="examples/counter.html">See it on a real page</a>
+          </div>
+          <div class="panel" data-pixels="teal">
+            <div class="window">
+              <small>What Plain understands</small>
+              <ol>
+                <li>Remember light. It starts as "on".</li>
+                <li>When "Turn the light off" is clicked, set light to "off".</li>
+                <li>Mark "room" as "dark" only if light is "off".</li>
+              </ol>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature" id="lists">
+          <div class="feature-text">
+            <h3>Lists, cards and pages. Still sentences.</h3>
+            <p>Write a card once in the HTML. Plain makes one for each item, sorts them, and keeps them up to date.</p>
+            <a class="arrow-link" href="examples/cards.html">Open the cards example</a>
+          </div>
+          <div class="panel" data-pixels="blue">
+            <div class="window">
+              <small>shop.html</small>
+              <pre data-code="plain">showEach('products').sortedBy('price').in('shop')</pre>
+              <div class="paper">
+                <div class="row"><b>Coffee</b><span>€ 3</span></div>
+                <div class="row"><b>Cake</b><span>€ 4</span></div>
+                <div class="row"><b>Whole pie</b><span>€ 19</span></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature" id="data">
+          <div class="feature-text">
+            <h3>Your data lives in a sheet. Plain reads it.</h3>
+            <p>Change a price in Google Sheets, and the site follows. Plain also reads JSON from any web address.</p>
+            <a class="arrow-link" href="examples/sheet.html">Open the sheet example</a>
+          </div>
+          <div class="panel" data-pixels="indigo">
+            <div class="window">
+              <small>prices, in Google Sheets</small>
+              <div class="paper">
+                <div class="sheet">
+                  <i></i><b>name</b><b>price</b>
+                  <i>1</i><span>Coffee</span><span>3</span>
+                  <i>2</i><span>Cake</span><span>4</span>
+                </div>
+              </div>
+              <pre data-code="plain">remember('prices')
+  .fromSheet('https://docs.google.com/…')</pre>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <div class="band-head">
+        <p class="eyebrow">Before and after</p>
+        <h2>The same counter, two ways.</h2>
+        <p>One of these you can read to a child.</p>
+      </div>
+      <div class="cells">
+        <div class="cell is-old">
+          <small class="bad">The old way</small>
+          <pre data-code="plain">let count = 0
 const button = document.querySelector('#add')
 const total = document.querySelector('#total')
 
@@ -40,25 +183,53 @@ button.addEventListener('click', () => {
   total.textContent = `Clicks: ${count}`
 })
 total.textContent = `Clicks: ${count}`</pre>
-        <p><b>The old way.</b> Round brackets, curly brackets, an arrow made of an equals sign, and a backtick that nobody can find on the keyboard.</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">remember('count').startsAs(0)
+          <p>Round brackets, curly brackets, an arrow made of an equals sign, and a backtick that nobody can find on the keyboard.</p>
+        </div>
+        <div class="cell">
+          <small class="good">The Plain way</small>
+          <pre data-code="plain">remember('count').startsAs(0)
 
 when('Add one').isClicked(increase('count'))
 show('Clicks: ', the('count')).in('total')</pre>
-        <p><b>The Plain way.</b> Three sentences. Your grandmother can review this.</p>
-      </section>
-    </div>
+          <p><b>Three sentences.</b> Your grandmother can review this.</p>
+        </div>
+      </div>
+    </section>
 
-    <p class="eyebrow">Setup</p>
-    <h2>The install guide (it is short)</h2>
-    <ol>
-      <li><a href="plain.js" download>Download plain.js</a>. That was the install.</li>
-      <li>Add it at the end of your page.</li>
-      <li>Write sentences under it.</li>
-    </ol>
-    <pre data-code="html">&lt;button>Add one&lt;/button>
+    <section>
+      <div class="band-head">
+        <p class="eyebrow">Your turn</p>
+        <h2>That film was real. Here is the keyboard.</h2>
+        <p>Change the code. The page and the English follow while you type.</p>
+      </div>
+      <div id="try-slot"></div>
+    </section>
+
+    <section>
+      <div class="band-head">
+        <p class="eyebrow">Setup</p>
+        <h2>The install guide. It is short.</h2>
+        <p>No terminal. No build step. No folder of 400 MB that you must never open.</p>
+      </div>
+      <div class="cells three">
+        <div class="cell">
+          <b class="step-number">01</b>
+          <h3><a href="plain.js" download>Download plain.js</a></h3>
+          <p>That was the install.</p>
+        </div>
+        <div class="cell">
+          <b class="step-number">02</b>
+          <h3>Add it to your page</h3>
+          <p>One script tag, at the end of the body.</p>
+        </div>
+        <div class="cell">
+          <b class="step-number">03</b>
+          <h3>Write sentences</h3>
+          <p>Under it. Then open the file in your browser.</p>
+        </div>
+      </div>
+      <div class="band-code">
+        <pre data-code="html">&lt;button>Add one&lt;/button>
 &lt;p id="total">&lt;/p>
 
 &lt;script src="plain.js">&lt;/script>
@@ -68,65 +239,112 @@ show('Clicks: ', the('count')).in('total')</pre>
   when('Add one').isClicked(increase('count'))
   show('Clicks: ', the('count')).in('total')
 &lt;/script></pre>
-    <p>No terminal. No build step. No folder of 400 MB that you must never open.</p>
+      </div>
+    </section>
 
-    <p class="eyebrow">The language</p>
-    <h2>Code that reads like fiction</h2>
-    <p>Short fiction. Mostly about todo lists.</p>
-    <div class="sayings">
-      <section class="card">
-        <pre data-code="plain">remember('todos').asList().forever()</pre>
-        <p>Remember todos as a list. It starts empty. Keep it after the page reloads.</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">when('todo-form').isSubmitted(add(theForm).to('todos'))</pre>
-        <p>When the form "todo-form" is sent, add the form to todos. Then empty the form.</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">showEach('products').sortedBy('price').in('product-list')</pre>
-        <p>Show each item of products, sorted by price, in "product-list".</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">show('Reset').onlyIf('count').isMoreThan(0)</pre>
-        <p>Show "Reset" only if count is more than 0.</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">whenKey('Escape').isPressed(set('box').to('closed'))</pre>
-        <p>When the key "Escape" is pressed, set box to "closed".</p>
-      </section>
-      <section class="card">
-        <pre data-code="plain">remember('books').from('books.json')</pre>
-        <p>Remember books. Load it from "books.json".</p>
-      </section>
-    </div>
-    <p>The gray text is not ours. Plain wrote it, from the code above it. The plot is thin, but the code works.</p>
+    <section>
+      <div class="band-head">
+        <p class="eyebrow">The language</p>
+        <h2>Code that reads like fiction.</h2>
+        <p>Short fiction. Mostly about todo lists.</p>
+      </div>
+      <div class="cells three">
+        <div class="cell">
+          <pre data-code="plain">remember('todos').asList().forever()</pre>
+          <p class="said">Remember todos as a list. It starts empty. Keep it after the page reloads.</p>
+        </div>
+        <div class="cell">
+          <pre data-code="plain">when('todo-form').isSubmitted(add(theForm).to('todos'))</pre>
+          <p class="said">When the form "todo-form" is sent, add the form to todos. Then empty the form.</p>
+        </div>
+        <div class="cell">
+          <pre data-code="plain">showEach('products').sortedBy('price').in('product-list')</pre>
+          <p class="said">Show each item of products, sorted by price, in "product-list".</p>
+        </div>
+        <div class="cell">
+          <pre data-code="plain">show('Reset').onlyIf('count').isMoreThan(0)</pre>
+          <p class="said">Show "Reset" only if count is more than 0.</p>
+        </div>
+        <div class="cell">
+          <pre data-code="plain">whenKey('Escape').isPressed(set('box').to('closed'))</pre>
+          <p class="said">When the key "Escape" is pressed, set box to "closed".</p>
+        </div>
+        <div class="cell">
+          <pre data-code="plain">remember('books').from('books.json')</pre>
+          <p class="said">Remember books. Load it from "books.json".</p>
+        </div>
+      </div>
+      <p class="band-note">The gray text is not ours. Plain wrote it, from the code above it. The plot is thin, but the code works.</p>
+    </section>
 
-    <p class="eyebrow">When it breaks</p>
-    <h2>Errors that do not hate you</h2>
-    <p>Other code says: <code>Uncaught TypeError: Cannot read properties of null (reading 'textContent')</code>. Plain says:</p>
-    <div class="problem-example">
-      <b>Plain found a problem</b>
-      I can't find "totl" on this page. Did you mean "total"?
-    </div>
-    <p>It shows the message on your page, with the line that has the typo. It does not sigh.</p>
+    <section class="errors">
+      <div class="band-head">
+        <p class="eyebrow">When it breaks</p>
+        <h2>Errors that do not hate you.</h2>
+        <p>Plain shows the message on your page, with the line that has the typo. It does not sigh.</p>
+      </div>
+      <div class="panel" data-pixels="coral">
+        <div class="problem-example is-rude">Uncaught TypeError: Cannot read properties of null (reading 'textContent')</div>
+        <div class="problem-example">
+          <b>Plain found a problem</b>
+          I can't find "totl" on this page. Did you mean "total"?
+        </div>
+      </div>
+    </section>
 
-    <p class="eyebrow">Questions</p>
-    <h2>Fair questions</h2>
-    <dl class="questions">
-      <dt>Is this real JavaScript?</dt>
-      <dd>Yes. Do not tell anyone.</dd>
-      <dt>Where are the if and the for?</dt>
-      <dd>Gone. Nobody has missed them yet.</dd>
-      <dt>Can I build the next big social network with it?</dt>
-      <dd>No. You can build a todo list. That is what everybody builds anyway.</dd>
-      <dt>Where do the semicolons go?</dt>
-      <dd>In the bin.</dd>
-      <dt>What if I like syntax?</dt>
-      <dd>The <a href="docs.html">docs</a> have a section for you. We do not judge.</dd>
-    </dl>
-    <p>Each <a href="examples/index.html">example</a> is a page that you can change and run. The <a href="docs.html">docs</a> list each word of Plain.</p>
+    <section>
+      <div class="band-head">
+        <p class="eyebrow">Questions</p>
+        <h2>Fair questions.</h2>
+      </div>
+      <dl class="questions">
+        <div>
+          <dt>Is this real JavaScript?</dt>
+          <dd>Yes. Do not tell anyone.</dd>
+        </div>
+        <div>
+          <dt>Where are the if and the for?</dt>
+          <dd>Gone. Nobody has missed them yet.</dd>
+        </div>
+        <div>
+          <dt>Can I build the next big social network with it?</dt>
+          <dd>No. You can build a todo list. That is what everybody builds anyway.</dd>
+        </div>
+        <div>
+          <dt>Where do the semicolons go?</dt>
+          <dd>In the bin.</dd>
+        </div>
+        <div>
+          <dt>Can my AI write it?</dt>
+          <dd>Yes. Give it <a href="llms.txt">llms.txt</a> first, or it will make words up.</dd>
+        </div>
+        <div>
+          <dt>What if I like syntax?</dt>
+          <dd>The <a href="docs.html#javascript">docs</a> have a section for you. We do not judge.</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="link-cells">
+      <a class="link-cell" href="examples/index.html">
+        <i data-sprite="star"></i>
+        <b>Examples</b>
+        <span>23 small pages that you can change and run.</span>
+      </a>
+      <a class="link-cell" href="docs.html">
+        <i data-sprite="book"></i>
+        <b>Docs</b>
+        <span>Each word of Plain, with what it does.</span>
+      </a>
+      <a class="link-cell" href="llms.txt">
+        <i data-sprite="robot"></i>
+        <b>For your AI</b>
+        <span>One text file that teaches a model to write Plain.</span>
+      </a>
+    </section>
   </main>
 
   <script src="examples/editor.js"></script>
+  <script src="examples/film.js"></script>
 </body>
 </html>

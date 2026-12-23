@@ -137,6 +137,7 @@ Each page shows the code next to the result. You can change the code on the page
 | [Books](examples/books.html) | A list that comes from a file on a server. |
 | [Scoreboard](examples/scoreboard.html) | Two lists share one template, and each row has its own number. |
 | [Cards](examples/cards.html) | One card, used as a tag in the HTML and as a row in a list. |
+| [Profile](examples/profile.html) | One card that fills itself with one item from a server. |
 | [Pages](examples/pages.html) | Three pages in one file, with links and the back button. |
 
 ## All the words
@@ -262,7 +263,7 @@ show('Hello ', the('name')).in('greeting')
 | `showEach('fruits').sorted().in('fruit-list')` | Shows a list of texts or numbers in order. |
 | `showEach('todos').reversed().in('todo-list')` | Shows the last item first. Add it after `sortedBy` to sort from high to low. |
 | `showEach('home').as('player').in('home-list')` | Uses the `<template>` with the id `player`. So more lists can share one template. |
-| `use('product-card')` | Fills each `<product-card name="Coffee">` tag on the page from the `<template>` with that id. |
+| `use('product-card')` | Fills each `<product-card name="Coffee">` tag on the page from the `<template>` with that id. A tag such as `<product-card from="product">` follows the remembered item with that name. |
 | `mark('room').as('dark').onlyIf('light').is('off')` | Gives the element the class `dark` only when the test is true. |
 | `markEach('todos').as('finished').where('done').is(true)` | Gives each row the class `finished` while its item passes the test. |
 | `pages('home', 'menu', 'contact')` | Shows one of these parts at a time. Links such as `<a href="#menu">` and the back button work. `set('page').to('menu')` opens a part. |

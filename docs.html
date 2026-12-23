@@ -72,7 +72,7 @@
   .with('Coffee', 3)
   .with('Cake', 4)</pre><p>Remembers a list of items with named parts. Each <code>.with(...)</code> adds one item.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').asList().forever()</pre><p><code>.forever()</code> keeps the value after the page reloads. It also works after <code>startsAs</code> and <code>asListOf</code>. The value stays in this browser only.</p></div>
-<div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list that Plain loads from a web address.</p></div>
+<div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list, or one item, that Plain loads from a web address.</p></div>
 <div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON.</p></div>
 <div class="entry"><pre data-code="plain">remember('left').as(countOf('todos').where('done').is(false))</pre><p>Gives a name to a value that follows other values. It stays up to date. You cannot set it yourself.</p></div>
 </div>
@@ -83,7 +83,7 @@
 showEach('books').in('book-list')
 show('Loading the books...').onlyIf('books').isLoading()
 show('The books did not load.').onlyIf('books').hasFailed()</pre>
-<ul><li>The data must be a JSON list.</li><li>A page that you open from your disk cannot load data. Put the page on a web server.</li><li>With <code>.andSaveChanges()</code> Plain also saves. A failed save shows a message, and the change stays on the page only.</li></ul>
+<ul><li>The data must be JSON: a list for <code>showEach</code>, or one item for a card with <code>from</code>.</li><li>A page that you open from your disk cannot load data. Put the page on a web server.</li><li>With <code>.andSaveChanges()</code> Plain also saves. A failed save shows a message, and the change stays on the page only.</li></ul>
       </section>
 
       <section id="values">
@@ -227,7 +227,13 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 
 &lt;product-card name="Coffee" price="3">&lt;/product-card>
 &lt;product-card name="Cake" price="4">&lt;/product-card></pre>
-<ul><li>Each value on the tag goes in the element with the same class.</li><li>The name of the tag needs a <code>-</code> in it.</li><li>A button in the tag knows the values of its tag. So <code>add(theItem).to('cart')</code> works.</li><li>The same template works in <code>showEach(...).as('product-card')</code>.</li><li>A template can hold the tag of another template.</li><li>The values on a tag are fixed. For values that change, use a list.</li></ul>
+<ul><li>Each value on the tag goes in the element with the same class.</li><li>The name of the tag needs a <code>-</code> in it.</li><li>A button in the tag knows the values of its tag. So <code>add(theItem).to('cart')</code> works.</li><li>The same template works in <code>showEach(...).as('product-card')</code>.</li><li>A template can hold the tag of another template.</li><li>The values on a tag are fixed. For values that change, use a list, or let the tag follow a remembered item.</li></ul>
+<h3>A card that follows one item</h3>
+<p>Put <code>from</code> on the tag, with the name of a remembered item. The card fills itself from that item, and follows each change. It stays hidden until the item is there.</p>
+<pre data-code="plain">remember('user').from('user.json')
+use('profile-card')</pre>
+<pre data-code="html">&lt;profile-card from="user">&lt;/profile-card></pre>
+<p>The file holds one item, such as <code>{ "name": "Ann", "role": "Designer" }</code>.</p>
 <h3>Values per row</h3>
 <p>Each item keeps its own parts. So each row can have its own number, and its own look.</p>
 <pre data-code="plain">when('Goal').isClicked(change('goals').of(theItem).by(1))

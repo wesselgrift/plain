@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <h1>Profile</h1>
+  <p>One card that fills itself with one item from a server.</p>
+
+  <textarea id="plain-code">
+remember('user').from('user.json')
+
+use('profile-card')
+
+show('Loading the profile...').onlyIf('user').isLoading()
+show('The profile did not load.').onlyIf('user').hasFailed()
+</textarea>
+
+  <textarea id="html-code">
+&lt;style>
+  .profile { padding: 16px 18px; border: 1px solid #ddd; border-radius: 12px; }
+  .name { display: block; font-size: 20px; }
+  .role, .city { color: gray; }
+&lt;/style>
+
+&lt;template id="profile-card">
+  &lt;div class="profile">
+    &lt;b class="name">&lt;/b>
+    &lt;span class="role">&lt;/span> in &lt;span class="city">&lt;/span>
+  &lt;/div>
+&lt;/template>
+
+&lt;profile-card from="user">&lt;/profile-card>
+
+&lt;p>Loading the profile...&lt;/p>
+&lt;p>The profile did not load.&lt;/p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

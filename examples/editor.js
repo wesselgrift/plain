@@ -185,6 +185,7 @@
     ['books', 'Books', 'A list that comes from a file on a server.'],
     ['scoreboard', 'Scoreboard', 'Two lists share one template, and each row has its own number.'],
     ['cards', 'Cards', 'One card, used as a tag in the HTML and as a row in a list.'],
+    ['profile', 'Profile', 'One card that fills itself with one item from a server.'],
     ['pages', 'Pages', 'Three pages in one file, with links and the back button.'],
   ]
 

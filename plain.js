@@ -460,7 +460,7 @@
         valuesByName.set(name, result)
         addSentence(`Remember ${name} as ${sayValue(value)}.`)
       },
-      // A list that Plain loads from a web address. It is empty until the data is there.
+      // A list or one item that Plain loads from a web address. It is an empty list until the data is there.
       from(address) {
         if (typeof address !== 'string' || address === '') {
           throw problem(
@@ -1793,17 +1793,33 @@
         if (tag.parentElement && tag.parentElement.closest(name)) {
           throw problem(`The <template> "${name}" holds a <${name}> itself. That would never end.`)
         }
+        const element = template.content.firstElementChild.cloneNode(true)
+        // The tag itself takes no room. The page lays out what is in it.
+        if (!tag.style.display) tag.style.display = 'contents'
+        tag.append(element)
+
+        // <product-card from="product"> follows the remembered item with that name.
+        const source = tag.getAttribute('from')
+        if (source !== null) {
+          const remembered = the(source)
+          keepUpToDate(() => {
+            const item = remembered.value
+            // Until the item is there, for example while it loads, the card stays hidden.
+            const isItem = !isText(item) && !Array.isArray(item)
+            element.style.display = isItem ? '' : 'none'
+            if (!isItem) return
+            fillRow(list, element, item)
+            rowItems.set(tag, item)
+          })
+          continue
+        }
         // Each value on the tag becomes a named part of the item.
         const item = {}
         for (const { name: part, value } of tag.attributes) {
           if (!ownAttributes.includes(part)) item[part] = fromText(value)
         }
-        const element = template.content.firstElementChild.cloneNode(true)
         if (Object.keys(item).length > 0) fillRow(list, element, item)
         rowItems.set(tag, item)
-        // The tag itself takes no room. The page lays out what is in it.
-        if (!tag.style.display) tag.style.display = 'contents'
-        tag.append(element)
       }
     })
   }

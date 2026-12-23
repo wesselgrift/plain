@@ -1727,3 +1727,41 @@ test('use throws plain errors', () => {
   assert.throws(() => window.use('two-card'), /must have one element around the whole part, but it has 2/)
   assert.throws(() => window.use('loop-card'), /holds a <loop-card> itself/)
 })
+
+test('a tag with from follows one remembered item, such as one from a server', async () => {
+  const window = page(`
+    <template id="user-card"><div class="card"><b class="name"></b> <i class="role"></i> <button>Greet</button></div></template>
+    <user-card from="user"></user-card>
+    <p id="greeting"></p>
+  `)
+  const messages = warnings(window)
+  const server = fakeFetch(window, { ok: true, json: async () => ({ name: 'Ann', role: 'Design' }) })
+  run(window, `
+    remember('user').from('user.json')
+    remember('greeted').asList()
+    use('user-card')
+    when('Greet').isClicked(add(theItem).to('greeted'))
+  `)
+  const card = window.document.querySelector('.card')
+  assert.equal(card.style.display, 'none', 'the card is hidden while the item loads')
+
+  server.finish()
+  await later(window, 5)
+  assert.equal(card.style.display, '')
+  assert.equal(card.textContent.replace(/\s+/g, ' ').trim(), 'Ann Design Greet')
+
+  click(window, 'button')
+  assert.equal(window.the('greeted').value[0].name, 'Ann')
+
+  // The card follows each change of the item.
+  window.the('user').set({ name: 'Ben', role: 'Code' })
+  assert.equal(card.textContent.replace(/\s+/g, ' ').trim(), 'Ben Code Greet')
+  assert.equal(window.document.querySelectorAll('.card').length, 1)
+  assert.deepEqual(messages, [])
+})
+
+test('a tag with from needs a name that Plain remembers', () => {
+  const window = page('<template id="user-card"><b class="name"></b></template><user-card from="usr"></user-card>')
+  window.remember('user').startsAs('')
+  assert.throws(() => window.use('user-card'), /I don't remember "usr"\. Did you mean "user"/)
+})

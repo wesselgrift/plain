@@ -57,7 +57,7 @@
 <div class="entry"><pre data-code="plain">show('Nothing to do.')</pre><p>The exact text of an element also works, for an element without an id.</p></div>
 </div>
 <p>Plain looks for an id first, then a class, then the text. A name that Plain cannot find gives a message with the closest name on the page.</p>
-<ul><li>A button with an icon in it keeps the name of its text. <code>&lt;button>&lt;span>+&lt;/span> Add one&lt;/button></code> is still <code>'Add one'</code>.</li><li>Text from an item in a list row or a card is never part of a name. So a todo with the text "Nothing to do." does not count as the message with that text.</li></ul>
+<ul><li>A button with an icon in it keeps the name of its text. <code>&lt;button>&lt;span>+&lt;/span> Add one&lt;/button></code> is still <code>'Add one'</code>.</li><li>A name such as <code>menu</code> is also an HTML tag. An element with that id, class or text goes first.</li><li>Text from an item in a list row or a card is never part of a name. So a todo with the text "Nothing to do." does not count as the message with that text.</li></ul>
 <h3>Things to remember</h3>
 <p><code>remember('count').startsAs(0)</code> makes a value with the name <code>count</code>. After that, <code>'count'</code> is its name in each other line.</p>
       </section>
@@ -76,7 +76,7 @@
 <div class="entry"><pre data-code="plain">remember('books').from('books.json')</pre><p>Remembers a list, or one item, that Plain loads from a web address.</p></div>
 <div class="entry"><pre data-code="plain">remember('prices').fromSheet('https://docs.google.com/spreadsheets/d/.../edit')</pre><p>Remembers a list that Plain loads from a Google Sheet. Each row becomes one item. The first row holds the names of the parts.</p></div>
 <div class="entry"><pre data-code="plain">remember('weather').from(address).take('current')</pre><p>Takes one named part out of the answer. Use it when the server wraps the data, as in <code>{ "current": { ... } }</code>. For a list, it takes that part of each item.</p></div>
-<div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON.</p></div>
+<div class="entry"><pre data-code="plain">remember('todos').from('/api/todos').andSaveChanges()</pre><p>Loads the list, and sends the whole list back to that address after each change. The server must accept a <code>PUT</code> request with JSON. It does not work together with <code>.take(...)</code>.</p></div>
 <div class="entry"><pre data-code="plain">remember('left').as(countOf('todos').where('done').is(false))</pre><p>Gives a name to a value that follows other values. It stays up to date. You cannot set it yourself.</p></div>
 </div>
 <h3>Data from a web address</h3>
@@ -108,7 +108,7 @@ show('The books did not load.').onlyIf('books').hasFailed()</pre>
 <p>The result stays up to date. Math words also work after <code>countOf</code> and <code>total</code>, and you can put one after another.</p>
 <pre data-code="plain">show('Total: €', the('tickets').times(12)).in('total')</pre>
 <h3>How Plain rounds</h3>
-<ul><li>A result of 1 or more has 2 decimals at most. 10 divided by 3 is 3.33.</li><li>A smaller result keeps 2 digits. So 0.004 stays 0.004.</li><li>The next step of a sum uses the exact number. So 10 divided by 3, times 3, is 10.</li><li>A division by 0 gives 0.</li><li>An empty text counts as 0 in math, and for <code>increase</code> and <code>decrease</code>. So an emptied number field does not break the page.</li></ul>
+<ul><li>A result has 2 decimals at most. 10 divided by 3 is 3.33.</li><li>A result below 0.1 keeps 2 digits. So 0.004 stays 0.004.</li><li>The next step of a sum uses the exact number. So 10 divided by 3, times 3, is 10.</li><li>A division by 0 gives 0.</li><li>An empty text counts as 0 in math, and for <code>increase</code> and <code>decrease</code>. So an emptied number field does not break the page.</li></ul>
       </section>
 
       <section id="when">
@@ -167,7 +167,7 @@ show('The books did not load.').onlyIf('books').hasFailed()</pre>
 <h2>Words for details</h2>
 <p>These words stand for a detail of what happened. Use them inside an action.</p>
 <div class="card entries">
-<div class="entry"><pre data-code="plain">theForm</pre><p>All the fields of the form that was sent. Each field becomes a named part, with the <code>name</code> of the field.</p></div>
+<div class="entry"><pre data-code="plain">theForm</pre><p>All the fields of the form that was sent. Each field becomes a named part, with the <code>name</code> of the field. A checkbox gives <code>true</code> or <code>false</code>. Several checkboxes with one name give a list.</p></div>
 <div class="entry"><pre data-code="plain">theField('task')</pre><p>The text of one field of that form.</p></div>
 <div class="entry"><pre data-code="plain">theText</pre><p>The text in the field, inside <code>isTyped</code>. A field with <code>type="number"</code> gives a number.</p></div>
 <div class="entry"><pre data-code="plain">theChoice</pre><p>What was picked, inside <code>isChanged</code>. For a checkbox this is <code>true</code> or <code>false</code>. A number field or a slider gives a number.</p></div>
@@ -204,7 +204,7 @@ when('Remove').isClicked(remove(theItem).from('todos'))</pre>
 
 &lt;div id="home">...&lt;/div>
 &lt;div id="menu">...&lt;/div></pre>
-<ul><li>A link such as <code>&lt;a href="#menu"></code> opens that part.</li><li>The address changes, so the back button works and a visitor can share a link to a part.</li><li>The link to the open part gets the class <code>chosen</code>.</li><li><code>pages</code> works once per file.</li></ul>
+<ul><li>A link such as <code>&lt;a href="#menu"></code> opens that part.</li><li>The address changes, so the back button works and a visitor can share a link to a part.</li><li>A link to another place on the page, such as <code>#questions</code>, leaves the open part as it is.</li><li>The link to the open part gets the class <code>chosen</code>.</li><li><code>pages</code> works once per file.</li></ul>
       </section>
 
       <section id="lists">

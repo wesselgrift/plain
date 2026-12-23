@@ -90,9 +90,15 @@
       onChange()
     })
 
-    // The Tab key adds two spaces, as in a code editor.
+    // The Tab key adds two spaces, as in a code editor. After Escape, Tab goes to the
+    // next part of the page, for someone who uses only the keyboard.
+    let tabLeaves = false
+    field.setAttribute('aria-description', 'Press Escape and then Tab to leave this field.')
+    field.addEventListener('blur', () => (tabLeaves = false))
     field.addEventListener('keydown', (event) => {
-      if (event.key !== 'Tab' || event.shiftKey) return
+      if (event.key === 'Escape') tabLeaves = true
+      else if (event.key !== 'Tab') tabLeaves = false
+      if (event.key !== 'Tab' || event.shiftKey || tabLeaves) return
       event.preventDefault()
       field.setRangeText('  ', field.selectionStart, field.selectionEnd, 'end')
       field.dispatchEvent(new Event('input'))
@@ -149,10 +155,14 @@
   `
 
   // Runs inside the result frame. Plain shows its own problems on the page.
-  // This shows the other errors too, such as a typing mistake in the code.
-  const showOtherErrors = `
+  // This shows the errors that Plain has no words for.
+  // The browser counts lines from the top of the frame. `linesBefore` corrects that,
+  // so a message names the line in the field.
+  const showOtherErrors = (linesBefore) => `
     addEventListener('error', (event) => {
-      if (event.error && event.error.fromPlain) return
+      Object.defineProperty(event, 'lineno', { value: event.lineno - ${linesBefore} })
+      const error = event.error || {}
+      if (error.fromPlain || error.name === 'SyntaxError' || error.name === 'ReferenceError') return
       const box = document.createElement('p')
       box.className = 'problem'
       box.textContent = event.message
@@ -534,13 +544,19 @@
   }
 
   // The HTML of a page that runs Plain code. The result frame and the film use it.
-  const resultPage = (html, code, last = '') =>
-    `<!doctype html><style>${resultStyle}</style><body>` +
-    html +
-    `<script>${showOtherErrors}<\/script>` +
-    `<script src="${plainFile}"><\/script>` +
-    `<script>${code}<\/script>` +
-    `<script>${last}<\/script>`
+  const resultPage = (html, code, last = '') => {
+    const start = (linesBefore) =>
+      `<!doctype html><style>${resultStyle}</style><body>` +
+      html +
+      `<script>${showOtherErrors(linesBefore)}<\/script>` +
+      `<script src="${plainFile}"><\/script>`
+    return (
+      start(start(0).split('\n').length - 1) +
+      // "</script>" in the code would end the script too early.
+      `<script>${code.replace(/<\/(?=script)/gi, '<\\/')}<\/script>` +
+      `<script>${last}<\/script>`
+    )
+  }
 
   window.PlainSite = { colorScript, resultPage, isStill }
 

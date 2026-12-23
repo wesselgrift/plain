@@ -246,7 +246,7 @@ These words stand for details of what happened:
 
 | Word | What it stands for |
 | --- | --- |
-| `theForm` | All the fields of the form that was sent. |
+| `theForm` | All the fields of the form that was sent. A checkbox gives `true` or `false`. |
 | `theField('task')` | The text of one field of that form. |
 | `theText` | The text that was typed. A field with `type="number"` gives a number. |
 | `theChoice` | What was picked. For a checkbox this is `true` or `false`. |

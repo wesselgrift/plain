@@ -2217,3 +2217,578 @@ test('an emptied number field counts as 0, and a division by 0 gives 0', () => {
   assert.deepEqual(errors, [])
   assert.equal(problemBoxText(window), '')
 })
+
+// ---- Bugs from the big hunt ----
+
+// Loads Plain on a page where the browser already saved these values.
+function pageWithSaved(saved, body) {
+  const { window } = new JSDOM(`<!doctype html><body>${body}</body>`, {
+    url: 'http://localhost/',
+    runScripts: 'outside-only',
+  })
+  for (const [name, text] of Object.entries(saved)) window.localStorage.setItem(`plain:${name}`, text)
+  window.console.error = () => {}
+  window.eval(source)
+  return window
+}
+
+const priceForm = `
+  <form id="f"><input name="name"><input name="price"></form>
+  <p id="sum"></p><p id="n"></p><button>Clear</button>
+  <ul id="cart"><template><li><b class="name"></b> <i class="price"></i></li></template></ul>
+`
+const priceLines = `
+  remember('cart').asList().forever()
+  show('Total: ', total('price').of('cart')).in('sum')
+  show(countOf('cart')).in('n')
+  showEach('cart').in('#cart')
+  when('f').isSubmitted(add(theForm).to('cart'))
+  when('Clear').isClicked(empty('cart'))
+`
+
+test('a line with a problem does not stop the other lines', () => {
+  const window = page(priceForm)
+  const errors = pageErrors(window)
+  run(window, priceLines)
+  window.document.querySelector('[name=name]').value = 'Tea'
+  window.document.querySelector('[name=price]').value = 'three'
+  submit(window, '#f')
+  assert.equal(errors.length, 1)
+  assert.match(problemBoxText(window), /can't add up "price"/)
+  assert.equal(text(window, '#n'), '1')
+  assert.deepEqual(texts(window, '#cart .name'), ['Tea'])
+  assert.equal(window.document.querySelector('[name=name]').value, '')
+})
+
+test('a bad saved value does not stop the script after a reload', () => {
+  const window = pageWithSaved({ cart: '[{"name":"Tea","price":"three"}]' }, priceForm)
+  run(window, priceLines)
+  assert.match(problemBoxText(window), /can't add up "price"/)
+  assert.deepEqual(texts(window, '#cart .name'), ['Tea'])
+  click(window, 'button')
+  assert.equal(text(window, '#sum'), 'Total: 0')
+  assert.deepEqual(texts(window, '#cart .name'), [])
+})
+
+test('an action with a problem does not stop the next action or the next line', () => {
+  const window = page('<button>Go</button>')
+  pageErrors(window)
+  run(window, `
+    remember('word').startsAs('a')
+    remember('n').startsAs(0)
+    when('Go').isClicked(increase('word'), increase('n'))
+    when('Go').isClicked(increase('n'))
+  `)
+  click(window, 'button')
+  assert.equal(window.the('n').value, 2)
+})
+
+test('two actions on theItem in one line both use the item as it is now', () => {
+  const window = page(`<ul id="l"><template><li><span class="task"></span>
+    <button>Finish</button><button>Archive</button></li></template></ul>`)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('todos').asListOf('task', 'done', 'day').with('a', false, '').with('b', false, '')
+    remember('old').asList()
+    showEach('todos').in('l')
+    when('Finish').isClicked(change('done').of(theItem).to(true), change('day').of(theItem).to('today'))
+    when('Archive').isClicked(change('done').of(theItem).to(true), add(theItem).to('old'), remove(theItem).from('todos'))
+  `)
+  click(window, '#l li button')
+  assert.deepEqual({ ...window.the('todos').value[0] }, { task: 'a', done: true, day: 'today' })
+  window.document.querySelectorAll('#l li')[1].querySelectorAll('button')[1].click()
+  assert.deepEqual(texts(window, '.task'), ['a'])
+  assert.equal(window.the('old').value[0].done, true)
+  assert.deepEqual(errors, [])
+})
+
+test('after and a remembered item follow an item that changed', async () => {
+  const window = page(`<ul id="l"><template><li><span class="task"></span>
+    <button>Remove</button><button>Pick</button></li></template></ul><button id="star">Star</button>`)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('todos').asListOf('task', 'stars').with('a', 0)
+    remember('picked').startsAs('')
+    showEach('todos').in('l')
+    when('Remove').isClicked(after(0.02).seconds(remove(theItem).from('todos')))
+    when('Pick').isClicked(set('picked').to(theItem))
+    when('Star').isClicked(change('stars').of(the('picked')).by(1))
+  `)
+  window.document.querySelectorAll('li button')[1].click()
+  click(window, '#star')
+  click(window, '#star')
+  assert.equal(window.the('todos').value[0].stars, 2)
+  assert.equal(window.the('picked').value.stars, 2)
+  click(window, 'li button')
+  click(window, '#star')
+  await later(window, 60)
+  assert.equal(window.the('todos').value.length, 0)
+  assert.deepEqual(errors, [])
+})
+
+test('change changes the row that was clicked', () => {
+  const window = page(`
+    <ul id="products"><template><li><b class="name"></b><button>Add</button><button>Take back</button></li></template></ul>
+    <ul id="cart"><template><li><b class="amount"></b><button>More</button></li></template></ul>`)
+  run(window, `
+    remember('products').asListOf('name', 'amount').with('Coffee', 1)
+    remember('cart').asList()
+    showEach('products').in('#products')
+    showEach('cart').in('#cart')
+    when('Add').isClicked(add(theItem).to('cart'))
+    when('Take back').isClicked(remove(theItem).from('cart'))
+    when('More').isClicked(change('amount').of(theItem).by(1))
+  `)
+  click(window, '#products button')
+  click(window, '#products button')
+  window.document.querySelectorAll('#cart button')[1].click()
+  assert.deepEqual(texts(window, '#cart .amount'), ['1', '2'])
+  assert.equal(window.the('products').value[0].amount, 1)
+  // The row of the product still knows its copies in the cart.
+  window.document.querySelectorAll('#products button')[1].click()
+  assert.deepEqual(texts(window, '#cart .amount'), ['2'])
+})
+
+test('a button with the name of an HTML tag does not catch other clicks', () => {
+  const window = page('<button>Subject</button><button>Body</button><p><b id="bold">x</b></p><button>menu</button><menu id="m"></menu>')
+  run(window, `
+    remember('tab').startsAs('Subject')
+    remember('n').startsAs(0)
+    choose('tab').from('Subject', 'Body')
+    when('menu').isClicked(increase('n'))
+    mark('body').as('dark')
+  `)
+  const [subject, body, menu] = window.document.querySelectorAll('button')
+  body.click()
+  assert.equal(window.the('tab').value, 'Body')
+  subject.click()
+  assert.equal(window.the('tab').value, 'Subject')
+  click(window, '#m')
+  assert.equal(window.the('n').value, 0)
+  menu.click()
+  assert.equal(window.the('n').value, 1)
+  assert.equal(window.document.body.className, 'dark')
+})
+
+test('a sheet with another column name than the template shows the problem', async () => {
+  const window = page('<ul id="l"><template><li><b class="name"></b></li></template></ul>')
+  window.console.error = () => {}
+  window.fetch = async () => ({ ok: true, text: async () => sheetAnswer([['Title'], ['Dune']]) })
+  run(window, `
+    remember('books').fromSheet('https://docs.google.com/spreadsheets/u/1/d/abc/edit')
+    showEach('books').in('l')
+  `)
+  await later(window, 20)
+  assert.match(problemBoxText(window), /has no place for the item.*"title"/)
+})
+
+test('a sheet with two equal names or a name of symbols keeps the columns', async () => {
+  const window = page()
+  const messages = warnings(window)
+  window.fetch = async () => ({ ok: true, text: async () => sheetAnswer([['Name', 'name ', '€'], ['a', 'b', 'c']]) })
+  run(window, `remember('books').fromSheet('https://docs.google.com/spreadsheets/d/abc/edit')`)
+  await later(window, 20)
+  assert.deepEqual({ ...window.the('books').value[0] }, { name: 'a', 'name-2': 'b', 'column-3': 'c' })
+  assert.equal(messages.length, 2)
+})
+
+test('forever repairs broken data and ignores a saved value that is not a list', () => {
+  const window = pageWithSaved({ count: '{oops', todos: '5' }, '<ul id="l"></ul>')
+  const messages = warnings(window)
+  run(window, `
+    remember('count').startsAs(0).forever()
+    remember('todos').asList('a').forever()
+    remember('nothing').startsAs().forever()
+    showEach('todos').in('l')
+  `)
+  window.the('count').set(5)
+  assert.equal(window.localStorage.getItem('plain:count'), '5')
+  assert.equal(window.localStorage.getItem('plain:nothing'), null)
+  assert.deepEqual(texts(window, 'li'), ['a'])
+  assert.deepEqual(messages, [])
+})
+
+test('a problem on the page is not a failed load, and changes still save', async () => {
+  const window = page('<ul id="l"><template><li><b class="title"></b></li></template></ul><p id="failed"></p>')
+  window.console.error = () => {}
+  const calls = []
+  window.fetch = async (address, options) => {
+    calls.push(options ? options.method : 'GET')
+    return { ok: true, json: async () => [{ name: 'a' }] }
+  }
+  run(window, `
+    remember('books').from('b.json').andSaveChanges()
+    showEach('books').in('l')
+    show('failed').onlyIf('books').hasFailed()
+  `)
+  await later(window, 20)
+  assert.match(problemBoxText(window), /has no place/)
+  assert.equal(isShown(window, '#failed'), false)
+  window.the('books').set([{ title: 'b' }])
+  await later(window, 20)
+  assert.deepEqual(calls, ['GET', 'PUT'])
+})
+
+test('a change during the load stays and is saved, and a failed load says that it does not save', async () => {
+  const window = page()
+  const messages = warnings(window)
+  const bodies = []
+  let answer
+  window.fetch = (address, options) => {
+    if (options) bodies.push(options.body)
+    if (options) return Promise.resolve({ ok: true })
+    if (address === 'bad.json') return Promise.resolve({ ok: false })
+    return new Promise((resolve) => {
+      answer = () => resolve({ ok: true, json: async () => ['server'] })
+    })
+  }
+  run(window, `
+    remember('todos').from('todos.json').andSaveChanges()
+    remember('bad').from('bad.json').andSaveChanges()
+  `)
+  window.the('todos').add('mine')
+  answer()
+  await later(window, 20)
+  assert.deepEqual([...window.the('todos').value], ['server', 'mine'])
+  assert.deepEqual(bodies, ['["server","mine"]'])
+  window.the('bad').add('x')
+  await later(window, 5)
+  assert.match(messages[messages.length - 1], /can't save "bad".*did not load/)
+})
+
+test('pages copes with an odd address, and an anchor keeps the page open', async () => {
+  const window = page('<div id="home"></div><div id="menu"><h2 id="faq">FAQ</h2></div><a id="new" href="#home">Home</a><p id="o"></p>')
+  const errors = pageErrors(window)
+  window.location.hash = '#50%'
+  run(window, "pages('home', 'menu')\nshow('ran').in('o')")
+  assert.equal(text(window, '#o'), 'ran')
+  window.location.hash = '#menu'
+  await later(window, 20)
+  window.location.hash = '#faq'
+  await later(window, 20)
+  assert.equal(isShown(window, '#menu'), true)
+  assert.equal(window.location.hash, '#faq')
+  // A click with the Ctrl key opens a new tab. That is for the browser.
+  const event = new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
+  window.document.querySelector('#new').dispatchEvent(event)
+  assert.equal(isShown(window, '#menu'), true)
+  assert.deepEqual(errors, [])
+})
+
+test('an empty name is a problem', () => {
+  const window = page('<p>x</p>')
+  assert.throws(() => window.show('Hi').in(''), /name of an element/)
+  assert.throws(() => window.when(''), /name of an element/)
+})
+
+test('a checkbox in a form gives true or false, and several choices give a list', () => {
+  const window = page(`<form id="f"><input name="task" value="x"><input type="checkbox" name="urgent">
+    <input type="checkbox" name="tag" value="a" checked><input type="checkbox" name="tag" value="b" checked>
+    <select name="m" multiple><option selected>1</option><option selected>2</option></select>
+    <input type="radio" name="size" value="s"></form>`)
+  run(window, `
+    remember('todos').asList()
+    when('f').isSubmitted(add(theForm).to('todos'))
+  `)
+  submit(window, '#f')
+  assert.equal(
+    JSON.stringify(window.the('todos').value[0]),
+    '{"task":"x","tag":["a","b"],"m":["1","2"],"urgent":false,"size":""}'
+  )
+  window.document.querySelector('[name=urgent]').checked = true
+  submit(window, '#f')
+  assert.equal(window.the('todos').value[1].urgent, true)
+})
+
+test('a form in a row shows the new value after it is sent', () => {
+  const window = page(`<ul id="l"><template><li><form class="edit"><input class="task" name="task"></form></li></template></ul>`)
+  run(window, `
+    remember('todos').asListOf('task').with('milk')
+    showEach('todos').in('l')
+    when('edit').isSubmitted(change('task').of(theItem).to(theField('task')))
+  `)
+  const field = window.document.querySelector('li input')
+  field.value = 'bread'
+  submit(window, 'li form')
+  assert.equal(window.the('todos').value[0].task, 'bread')
+  assert.equal(field.value, 'bread')
+  // A form that changes nothing goes back to the text of the item.
+  field.closest('form').reset()
+  assert.equal(field.value, 'bread')
+})
+
+test('onlyIf keeps the own display of an element, and shows a hidden one', () => {
+  const window = page('<div id="row" style="display: flex"></div><p id="msg" hidden></p>')
+  run(window, `
+    remember('open').startsAs(true)
+    show('row').onlyIf('open').is(true)
+    show('msg').onlyIf('open').is(true)
+  `)
+  const row = window.document.querySelector('#row')
+  assert.equal(row.style.display, 'flex')
+  assert.equal(window.document.querySelector('#msg').hidden, false)
+  window.the('open').set(false)
+  assert.equal(row.style.display, 'none')
+  window.the('open').set(true)
+  assert.equal(row.style.display, 'flex')
+})
+
+test('text on two lines in the HTML is still a name', () => {
+  const window = page('<p>Nothing\n    to do.</p>')
+  run(window, "remember('todos').asList('a')\nshow('Nothing to do.').onlyIf('todos').isEmpty()")
+  assert.equal(isShown(window, 'p'), false)
+})
+
+test('thatContain does not look in true and false', () => {
+  const window = page('<ul id="l"><template><li class="task"></li></template></ul>')
+  run(window, `
+    remember('todos').asListOf('task', 'done').with('Milk', false).with('Tea', true)
+    showEach('todos').thatContain('s').in('l')
+  `)
+  assert.deepEqual(texts(window, 'li'), [])
+})
+
+test('sorted puts typed decimals and negative numbers in order', () => {
+  const window = page('<ul id="l"></ul>')
+  run(window, "remember('n').asList('1.5', '1.25', '-3', '-10', 10)\nshowEach('n').sorted().in('l')")
+  assert.deepEqual(texts(window, 'li'), ['-10', '-3', '1.25', '1.5', '10'])
+})
+
+test('rounding does not lose a cent', () => {
+  const window = page()
+  run(window, "remember('p').startsAs(16.65)\nremember('q').startsAs(2.01)")
+  assert.equal(window.the('p').dividedBy(2).value, 8.33)
+  assert.equal(window.the('p').dividedBy(-2).value, -8.33)
+  assert.equal(window.the('q').times(0.5).value, 1.01)
+  assert.equal(window.the('p').times(0).plus(1234567890123456).value, 1234567890123456)
+})
+
+test('a template in a table with a header row works', () => {
+  const window = page('<table id="t"><tr><th>Name</th></tr><template><tr><td class="name"></td></tr></template></table>')
+  run(window, "remember('people').asListOf('name').with('Ann').with('Bob')\nshowEach('people').in('t')")
+  assert.deepEqual(texts(window, 'tr'), ['Name', 'Ann', 'Bob'])
+  assert.equal(window.document.querySelector('td').closest('tbody') !== null, true)
+})
+
+const productCard = '<template id="p-card"><div><b class="name"></b><i class="price"></i><button>Buy</button></div></template>'
+
+test('a card empties the parts that the new item does not have', () => {
+  const window = page(`${productCard}<p-card from="sel"></p-card>`)
+  run(window, "remember('sel').startsAs('')\nuse('p-card')")
+  window.the('sel').set({ name: 'A', price: 1 })
+  window.the('sel').set({ name: 'B' })
+  assert.equal(text(window, 'p-card b'), 'B')
+  assert.equal(text(window, 'p-card i'), '')
+})
+
+test('a value on a tag is a number only when it is written as one', () => {
+  const window = page(`${productCard}<p-card name="0612345678" price="2.50"></p-card><p-card name="1e3" price="-3"></p-card>`)
+  run(window, "remember('cart').asList()\nuse('p-card')\nwhen('Buy').isClicked(add(theItem).to('cart'))")
+  for (const button of window.document.querySelectorAll('p-card button')) button.click()
+  assert.deepEqual(JSON.stringify(window.the('cart').value), '[{"name":"0612345678","price":2.5},{"name":"1e3","price":-3}]')
+})
+
+test('use twice fills a tag once, and a hidden tag stays hidden', () => {
+  const window = page(`${productCard}<p-card name="A" hidden></p-card>`)
+  const messages = warnings(window)
+  run(window, "use('p-card')\nuse('p-card')")
+  assert.equal(window.document.querySelectorAll('p-card div').length, 1)
+  assert.equal(window.document.querySelector('p-card').style.display, '')
+  assert.match(messages[0], /already use/)
+})
+
+test('a row does not write in the card inside it', () => {
+  const window = page(`${productCard}<ul id="l"><template><li><i class="name"></i><p-card name="fixed"></p-card></li></template></ul>`)
+  run(window, `
+    use('p-card')
+    remember('items').asListOf('name').with('row')
+    showEach('items').in('l')
+  `)
+  return later(window).then(() => {
+    run(window, "after(0).seconds(change('name').ofEach('items').to('new'))")
+    return later(window, 20)
+  }).then(() => {
+    assert.equal(text(window, 'li > i'), 'new')
+    assert.equal(text(window, 'li b'), 'fixed')
+  })
+})
+
+test('a change to each item saves once, and no change does not save', () => {
+  const window = page()
+  run(window, "remember('todos').asListOf('task', 'done').with('a', false).with('b', false)")
+  let runs = 0
+  window.showEach(() => (runs++, window.the('todos').value.map(() => 'x'))).in('body')
+  runs = 0
+  const [all, again, none] = [
+    window.change('done').ofEach('todos').to(true),
+    window.change('done').ofEach('todos').to(true),
+    window.remove(window.each).from('todos').where('task').is('zzz'),
+  ]
+  all({})
+  assert.equal(runs, 1)
+  again({})
+  none({})
+  assert.equal(runs, 1)
+})
+
+test('null shows as nothing in a row, and a list with commas', () => {
+  const window = page('<ul id="l"><template><li><b class="title"></b><i class="year"></i><u class="tags"></u></li></template></ul>')
+  run(window, "remember('books').startsAs([{ title: 'Dune', year: null, tags: ['a', 'b'] }])\nshowEach('books').in('l')")
+  assert.equal(text(window, 'li'), 'Dunea, b')
+})
+
+test('the button is the element when its text is in a span', () => {
+  const window = page('<button id="b"><i></i><span>Reset</span></button><button id="c"><span>Home</span></button>')
+  run(window, `
+    remember('count').startsAs(0)
+    remember('tab').startsAs('Home')
+    show('Reset').onlyIf('count').isMoreThan(0)
+    choose('tab').from('Home')
+  `)
+  assert.equal(isShown(window, '#b'), false)
+  assert.equal(window.document.querySelector('#c').className, 'chosen')
+})
+
+test('when works on other text, and isSubmitted on the text of the send button', () => {
+  const window = page('<h2>Open menu</h2><form id="f"><input name="a"><button>Add</button></form>')
+  run(window, `
+    remember('n').startsAs(0)
+    when('Open menu').isClicked(increase('n'))
+    when('Add').isSubmitted(increase('n'))
+  `)
+  click(window, 'h2')
+  assert.equal(window.the('n').value, 1)
+  assert.equal(submit(window, '#f').defaultPrevented, true)
+  assert.equal(window.the('n').value, 2)
+})
+
+test('one click on a label counts once', () => {
+  const window = page('<div id="card"><label>Done <input type="checkbox" id="box"></label></div>')
+  run(window, `
+    remember('n').startsAs(0)
+    remember('m').startsAs(0)
+    when('card').isClicked(increase('n'))
+    when('box').isClicked(increase('m'))
+  `)
+  click(window, 'label')
+  assert.deepEqual([window.the('n').value, window.the('m').value], [1, 1])
+  click(window, '#box')
+  assert.deepEqual([window.the('n').value, window.the('m').value], [2, 2])
+})
+
+test('whenKey ignores shortcuts and works after a click on a checkbox', () => {
+  const window = page('<input type="checkbox" id="box"><input id="field">')
+  const errors = pageErrors(window)
+  run(window, "remember('n').startsAs(0)\nwhenKey('c').isPressed(increase('n'))")
+  const send = (selector, options) =>
+    window.document.querySelector(selector).dispatchEvent(new window.KeyboardEvent('keydown', { bubbles: true, ...options }))
+  send('body', { key: 'c', ctrlKey: true })
+  send('body', { key: 'c', metaKey: true })
+  send('#field', { key: 'c' })
+  window.document.body.dispatchEvent(new window.Event('keydown', { bubbles: true }))
+  assert.equal(window.the('n').value, 0)
+  send('#box', { key: 'c' })
+  assert.equal(window.the('n').value, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('withoutGlobalNames leaves the names of a later script alone', () => {
+  const window = page()
+  run(window, 'function add(a, b) { return a + b }')
+  run(window, 'var set = function () { return 7 }')
+  run(window, 'Plain.withoutGlobalNames()')
+  assert.equal(window.add(1, 2), 3)
+  assert.equal(window.set(), 7)
+  assert.equal(window.when, undefined)
+})
+
+test('a problem from a script in the head shows on the page', async () => {
+  const html = `<!doctype html><html><head><script>${source}</script>
+    <script>show('x').in('total')</script></head><body><p id="total"></p></body></html>`
+  const { VirtualConsole } = require('jsdom')
+  const { window } = new JSDOM(html, { url: 'http://localhost/', runScripts: 'dangerously', virtualConsole: new VirtualConsole() })
+  await later(window, 20)
+  assert.match(problemBoxText(window), /can't find "total".*end of the <body>/)
+})
+
+test('a word that does not exist gets a kind message', () => {
+  const window = page('<p id="a"></p>')
+  const report = (code) => {
+    let caught
+    try { run(window, code) } catch (error) { caught = error }
+    window.dispatchEvent(new window.ErrorEvent('error', { error: caught, message: String(caught), lineno: 4 }))
+    return problemBoxText(window)
+  }
+  run(window, "remember('count').startsAs(0)")
+  assert.match(report("incraese('count')"), /no word "incraese"\. Did you mean "increase"\?/)
+  assert.match(report('increase(count)'), /Put quotes around the name: "count"/)
+  assert.match(report('show('), /can't read your code/)
+})
+
+test('a wrong next word gets a kind message', () => {
+  const window = page('<p id="a"></p><button>Go</button>')
+  run(window, "remember('count').startsAs(0)")
+  assert.throws(() => run(window, "show('x').inn('a')"), /"\.inn" does not work after show\("x"\)\. Did you mean "in"\?/)
+  assert.throws(() => run(window, "show('x').in('a').onlyIf('count').is(0)"), /Nothing can come after/)
+  assert.throws(() => run(window, "remember('q').asListOf('name').forever().with('A')"), /Nothing can come after/)
+  assert.throws(() => run(window, "remember('b').from('b.json').take('x').andSaveChanges()"), /Nothing can come after/)
+})
+
+test('theChoice works for a group of radio buttons, and theText for editable text', () => {
+  const window = page(`<fieldset id="size"><input type="radio" name="s" value="big"></fieldset><div id="note" contenteditable>hello</div>`)
+  run(window, `
+    remember('size').startsAs('')
+    remember('note').startsAs('')
+    when('#size').isChanged(set('size').to(theChoice))
+    when('#note').isTyped(set('note').to(theText))
+  `)
+  window.document.querySelector('input').dispatchEvent(new window.Event('change', { bubbles: true }))
+  window.document.querySelector('#note').dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.equal(window.the('size').value, 'big')
+  assert.equal(window.the('note').value, 'hello')
+})
+
+test('a hard problem takes the place of the soft warning about the same name', () => {
+  const window = page()
+  warnings(window)
+  run(window, "remember('n').startsAs(0)\nwhen('totl').isClicked(increase('n'))")
+  let caught
+  try { run(window, "show('x').in('totl')") } catch (error) { caught = error }
+  window.dispatchEvent(new window.ErrorEvent('error', { error: caught }))
+  assert.doesNotMatch(problemBoxText(window), /keep listening/)
+  assert.match(problemBoxText(window), /show\("x"\)\.in\("totl"\)/)
+})
+
+test('one bad action gives one message', async () => {
+  const window = page('<button>X</button>')
+  const messages = warnings(window)
+  run(window, "remember('n').startsAs(0)")
+  assert.throws(() => run(window, "when('X').isClicked(set('n').to(0), set('n'))"), /set\("n"\) is not finished|needs an action/)
+  await later(window, 10)
+  assert.deepEqual(messages, [])
+})
+
+test('sortedBy a misspelled part and more than on a list say so', () => {
+  const window = page('<ul id="l"><template><li class="price"></li></template></ul><p id="x"></p>')
+  const messages = warnings(window)
+  run(window, "remember('p').asListOf('price').with(2)\nshowEach('p').sortedBy('prise').in('l')")
+  assert.match(messages[0], /"prise".*Did you mean "price"/)
+  assert.throws(() => window.show('x').onlyIf('p').isMoreThan(0), /countOf\("p"\)/)
+})
+
+test('asList takes a list with brackets too, and show fills a field', () => {
+  const window = page('<ul id="l"></ul><input id="qty">')
+  run(window, "remember('fruit').asList(['Apple', 'Pear'])\nshowEach('fruit').in('l')\nshow(countOf('fruit')).in('qty')")
+  assert.deepEqual(texts(window, 'li'), ['Apple', 'Pear'])
+  assert.equal(window.document.querySelector('#qty').value, '2')
+})
+
+test('remove each where can use a field of the form', () => {
+  const window = page('<form id="f"><input name="task" value="a"></form>')
+  run(window, `
+    remember('todos').asListOf('task').with('a').with('b')
+    when('f').isSubmitted(remove(each).from('todos').where('task').is(theField('task')))
+  `)
+  submit(window, '#f')
+  assert.deepEqual([...window.the('todos').value].map((todo) => todo.task), ['b'])
+})

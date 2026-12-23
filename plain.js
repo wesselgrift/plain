@@ -25,12 +25,21 @@
     }
   }
   let problemBox = null
-  const shownProblems = new Set()
+  // What the box shows: subject -> { text, isWarning }.
+  const shownProblems = new Map()
 
-  // Two messages with the same `subject` are about the same problem. Only the first shows.
-  function showOnPage(message, subject = message, line = null) {
-    if (problemsAreHidden || !document.body || shownProblems.has(subject)) return
-    shownProblems.add(subject)
+  // Two messages with the same `subject` are about the same problem. Only the first
+  // shows. But an error takes the place of a warning, because an error stops a line.
+  function showOnPage(message, subject = message, line = null, isWarning = false) {
+    if (problemsAreHidden) return
+    if (!document.body) {
+      // A script in the <head> runs before there is a page to show this on.
+      document.addEventListener('DOMContentLoaded', () => showOnPage(message, subject, line, isWarning))
+      return
+    }
+    const shown = shownProblems.get(subject)
+    if (shown && (isWarning || !shown.isWarning)) return
+    if (shown) shown.text.remove()
     if (!problemBox) {
       // A shadow root keeps the box apart from the page: the page's CSS does not
       // change it, and Plain does not find the box when it looks for elements.
@@ -61,6 +70,7 @@
     }
     const text = document.createElement('p')
     text.textContent = message
+    shownProblems.set(subject, { text, isWarning })
     problemBox.querySelector('.box').append(text)
     if (line) {
       const code = document.createElement('code')
@@ -85,17 +95,66 @@
 
   function warn(message, subject) {
     console.warn(message)
-    showOnPage(message, subject, currentLine)
+    showOnPage(message, subject, currentLine, true)
+  }
+
+  // Shows an error that must not stop the code that runs now.
+  function showError(error) {
+    if (error && error.fromPlain) {
+      console.error(error)
+      showOnPage(error.message, error.subject, error.line)
+    } else {
+      setTimeout(() => {
+        throw error
+      })
+    }
+  }
+
+  // Runs each function, also when one before it has a problem. The first problem
+  // goes on to the caller at the end.
+  function runAll(runs) {
+    const errors = []
+    for (const run of runs) {
+      try {
+        run()
+      } catch (error) {
+        errors.push(error)
+      }
+    }
+    if (errors.length === 0) return
+    errors.slice(1).forEach(showError)
+    throw errors[0]
   }
 
   window.addEventListener('error', (event) => {
-    if (event.error && event.error.fromPlain) showOnPage(event.error.message, event.error.subject, event.error.line)
+    const error = event.error
+    if (!error) return
+    if (error.fromPlain) showOnPage(error.message, error.subject, error.line)
+    else if (error.name === 'SyntaxError') {
+      showOnPage(
+        `I can't read your code. The browser says: "${error.message}" (line ${event.lineno}). ` +
+          'Look for a bracket, a quote or a comma that is missing.'
+      )
+    } else if (error.name === 'ReferenceError') {
+      // Chrome and Firefox say "x is not defined". Safari says "Can't find variable: x".
+      const found = error.message.match(/^(\S+) is not defined|variable: (\S+)/)
+      if (!found) return
+      const word = found[1] || found[2]
+      showOnPage(
+        valuesByName.has(word)
+          ? `Put quotes around the name: "${word}".`
+          : `Plain has no word "${word}".` + (didYouMean(word, Object.keys(words)) || ' Is it a name? Then put quotes around it.')
+      )
+    }
   })
 
   // ---- Tracking changes ----
 
   // The function that runs right now and must run again when a value it reads changes.
   let activeWatcher = null
+
+  // True when `forever` brought back a value from an earlier visit.
+  let hasSavedValues = false
 
   function keepUpToDate(run) {
     const line = currentLine
@@ -114,14 +173,21 @@
         }
       },
     }
-    watcher.run()
+    try {
+      watcher.run()
+    } catch (error) {
+      // The cause can be a value that the browser saved. Then the visitor needs the
+      // rest of the script to repair it, so this line does not stop the script.
+      if (!hasSavedValues) throw error
+      showError(error)
+    }
   }
 
   // ---- Words for messages ----
 
   function describeType(value) {
     if (Array.isArray(value)) return 'a list'
-    if (value === null || value === undefined) return 'nothing'
+    if (value === null || value === undefined || lineEnds.has(value)) return 'nothing'
     if (typeof value === 'number') return 'a number'
     if (typeof value === 'string') return 'text'
     if (typeof value === 'boolean') return 'true or false'
@@ -242,6 +308,11 @@
     return () => unfinishedLines.delete(line)
   }
 
+  // Drops the note about an unfinished line that already gave a problem.
+  function forgetLine(code) {
+    for (const line of unfinishedLines) if (line.code === code) unfinishedLines.delete(line)
+  }
+
   // How a value looks in code, for messages.
   function codeOf(value) {
     if (typeof value === 'string') return quote(value)
@@ -264,6 +335,30 @@
   const rememberedValues = new WeakSet()
   // For an item that `change` made: the item it replaced. Its row stays on the page.
   const previousVersions = new WeakMap()
+  // The other way around: the item that took its place.
+  const nextVersions = new WeakMap()
+  // For an item that `add` copied from another list: the item it came from.
+  const copiedFrom = new WeakMap()
+
+  // The newest version of an item. An item that is still in the list is the newest.
+  function newestOf(item, list) {
+    if (list && Array.isArray(list.value) && list.value.includes(item)) return item
+    while (nextVersions.has(item)) item = nextVersions.get(item)
+    return item
+  }
+
+  // The first item that this one was made from, by `change` or by `add`.
+  function originOf(item) {
+    while (previousVersions.has(item) || copiedFrom.has(item)) {
+      item = previousVersions.get(item) || copiedFrom.get(item)
+    }
+    return item
+  }
+
+  // The remembered lists that a line can change.
+  const ownLists = () =>
+    [...valuesByName.values()].filter((it) => it.replace && Array.isArray(it.value))
+
   // For a value that comes from a web address: "loading", "ready" or "failed".
   const statuses = new WeakMap()
   const statusOf = (remembered) =>
@@ -274,12 +369,16 @@
   const codes = new WeakMap()
 
   // Cuts long tails such as 0.30000000000000004 and 3.3333333333333335.
-  // A number of 1 or more keeps 2 decimals. A smaller one keeps 2 digits, so 0.004 stays 0.004.
+  // A number keeps 2 decimals. A number below 0.1 keeps 2 digits, so 0.004 stays 0.004.
   const tidy = (number) => {
     if (!Number.isFinite(number)) return number
     // First the noise of the computer: 0.1 + 0.2 - 0.3 is 0, not 5.6e-17.
     const clean = Number(number.toFixed(10))
-    return Math.abs(clean) >= 1 ? Math.round(clean * 100) / 100 : Number(clean.toPrecision(2))
+    const size = Math.abs(clean)
+    if (size < 0.1) return Number(clean.toPrecision(2))
+    if (size >= 1e12) return clean
+    // 8.325 * 100 is 832.4999999999999 for the computer. With 15 digits it is 832.5.
+    return (Math.sign(clean) * Math.round(Number((size * 100).toPrecision(15)))) / 100
   }
 
   // The result of a sum before it was tidied. The next step of a sum uses this,
@@ -346,7 +445,11 @@
       set(newValue) {
         if (Object.is(newValue, value)) return
         value = newValue
-        for (const watcher of [...watchers]) watcher.run()
+        runAll([...watchers].map((watcher) => watcher.run))
+      },
+      // Follows an item that `change` made, when this value holds the old one.
+      replace(oldItem, newItem) {
+        if (value === oldItem) remembered.set(newItem)
       },
       // An empty text counts as 0 here, as it does in math. A visitor who empties
       // a number field leaves an empty text.
@@ -381,11 +484,43 @@
           )
         }
         const copy = [...value]
-        copy[position] = { ...item, ...changes }
-        previousVersions.set(copy[position], item)
-        remembered.set(copy)
+        copy[position] = newVersion(item, changes)
+        setVersions(copy)
+      },
+      // Changes all items at once, so the page and the server get one change.
+      changeEach(changes) {
+        needs('change', Array.isArray, 'lists')
+        const isDifferent = (item) => Object.keys(changes).some((part) => item[part] !== changes[part])
+        if (value.some(isText)) {
+          throw problem(
+            `I can't use "change" here, because this list holds ${describeType(value.find(isText))}. ` +
+              '"change" only works on lists of objects.'
+          )
+        }
+        if (!value.some(isDifferent)) return
+        setVersions(value.map((item) => (isDifferent(item) ? newVersion(item, changes) : item)))
       },
     }
+
+    function newVersion(item, changes) {
+      const next = { ...item, ...changes }
+      previousVersions.set(next, item)
+      nextVersions.set(item, next)
+      return next
+    }
+
+    // Sets the list, and also each value that remembers one of the changed items.
+    function setVersions(items) {
+      const changed = items.filter((item) => !value.includes(item))
+      const others = [...valuesByName.values()].filter((other) => other.replace && other !== remembered)
+      runAll([
+        () => remembered.set(items),
+        ...changed.flatMap((item) =>
+          others.map((other) => () => other.replace(previousVersions.get(item), item))
+        ),
+      ])
+    }
+
     rememberedValues.add(remembered)
     descriptions.set(remembered, description)
     addMath(remembered)
@@ -427,7 +562,7 @@
   function takeFrom(data, part, address) {
     if (part === null) return data
     const take = (item) => {
-      if (!isText(item) && part in item) return item[part]
+      if (!isText(item) && Object.hasOwn(item, part)) return item[part]
       const names = isText(item) ? [] : Object.keys(item)
       throw problem(`The answer from "${address}" has no part "${part}".` + didYouMean(part, names))
     }
@@ -460,30 +595,25 @@
           }
           return false
         }
-        const showProblem = (error) => {
-          if (!error.fromPlain) throw error
-          console.error(error)
-          showOnPage(error.message, error.subject, error.line || line)
-        }
-
         const fill = (item) => {
           const itemAddress = address.replace(/\{([^{}]+)\}/g, (whole, part) => {
-            if (item[part] === undefined) {
+            if (!Object.hasOwn(item, part) || item[part] === null) {
               throw problem(
-                `The address has {${part}}, but an item of "${name}" has no part "${part}".` +
-                  didYouMean(part, Object.keys(item))
+                `The address has {${part}}, but an item of "${sayValue(list)}" has no part "${part}".` +
+                  (Object.hasOwn(item, part) ? '' : didYouMean(part, Object.keys(item)))
               )
             }
             return encodeURIComponent(item[part])
           })
           loadJson(itemAddress).then((loaded) => {
-            try {
+            const useAnswer = () => {
               if (!loaded) {
-                return inLine(line, () =>
-                  warn(`I can't load data for "${name}" from "${itemAddress}".`, `fill ${name}`)
+                return warn(
+                  `I can't load data for "${sayValue(list)}" from "${itemAddress}".`,
+                  `fill ${sayValue(list)}`
                 )
               }
-              const data = inLine(line, () => takeFrom(loaded.data, partToTake, itemAddress))
+              const data = takeFrom(loaded.data, partToTake, itemAddress)
               if (isText(data) || Array.isArray(data)) {
                 throw problem(
                   `The answer from "${itemAddress}" must be one item with named parts, but it is ${describeType(data)}.`
@@ -492,8 +622,11 @@
               // The item may have changed in the meantime, or it may be gone.
               const now = list.value.find((current) => comesFrom(current, item))
               if (now) list.change(now, data)
+            }
+            try {
+              inLine(line, useAnswer)
             } catch (error) {
-              showProblem(error)
+              showError(error)
             }
           })
         }
@@ -501,11 +634,11 @@
         keepUpToDate(() => {
           const items = list.value
           if (!Array.isArray(items)) {
-            throw problem(`"fillEach" needs a list, but "${name}" is ${describeType(items)}.`)
+            throw problem(`"fillEach" needs a list, but "${sayValue(list)}" is ${describeType(items)}.`)
           }
           for (const item of items) {
             if (isText(item)) {
-              throw problem(`"fillEach" needs items with named parts, but "${name}" holds ${describeType(item)}.`)
+              throw problem(`"fillEach" needs items with named parts, but "${sayValue(list)}" holds ${describeType(item)}.`)
             }
             if (started.has(item)) continue
             const isNew = !started.has(previousVersions.get(item))
@@ -547,19 +680,33 @@
     // Saves the value in the browser, so it is still there after a reload.
     const forever = (remembered, sentence) => () => {
       const key = `plain:${name}`
+      let saved
       try {
-        const saved = localStorage.getItem(key)
-        if (saved !== null) remembered.set(JSON.parse(saved))
+        saved = localStorage.getItem(key)
       } catch {
         warn(
           `I can't keep "${name}" after a reload, because this browser does not let this page save data.`
         )
         return
       }
+      if (saved !== null) {
+        try {
+          const value = JSON.parse(saved)
+          // A line that needs a list cannot use a text that an older version of the page saved.
+          if (Array.isArray(value) === Array.isArray(remembered.value)) {
+            hasSavedValues = true
+            remembered.set(value)
+          }
+        } catch (error) {
+          // The saved text is broken. Start again, and save over it.
+          if (error.name !== 'SyntaxError') throw error
+        }
+      }
       keepUpToDate(() => {
         const text = JSON.stringify(remembered.value)
         try {
-          localStorage.setItem(key, text)
+          if (text === undefined) localStorage.removeItem(key)
+          else localStorage.setItem(key, text)
         } catch {
           // The storage is full or switched off. The page still works.
         }
@@ -587,7 +734,7 @@
         }
         const result = workedOut(() => readPart(value), name, `the(${quote(name)})`)
         exactReaders.set(result, () => exactOf(value))
-        for (const word of ['set', 'increase', 'decrease', 'add', 'remove', 'change']) {
+        for (const word of ['set', 'increase', 'decrease', 'add', 'remove', 'change', 'changeEach']) {
           result[word] = () => {
             throw problem(`I can't change "${name}", because it follows other values.`)
           }
@@ -597,6 +744,7 @@
       },
       // A list or one item that Plain loads from a web address. It is an empty list until the data is there.
       from(address) {
+        done()
         if (typeof address !== 'string' || address === '') {
           throw problem(
             `"from" needs a web address, like remember("books").from("books.json"), but I got ${describeType(address)}.`
@@ -648,22 +796,42 @@
               ? 'A page that you open from your disk cannot load data. Put the page on a web server.'
               : 'Check the address and your internet connection.'
           inLine(line, () => warn(`I can't load "${name}" from "${address}". ${reason}`))
+          if (!savesChanges) return
+          // Saving now could replace good data on the server with an empty list.
+          let isFirst = true
+          keepUpToDate(() => {
+            remembered.value
+            if (!isFirst) {
+              warn(
+                `I can't save "${name}" to "${address}", because it did not load. The change is on this page only.`
+              )
+            }
+            isFirst = false
+          })
         }
         loadJson(address).then((loaded) => {
-            if (!loaded) return fail()
-            try {
-              const data = inLine(line, () => takePart(loaded.data))
-              status.set('ready')
-              remembered.set(data)
-              if (savesChanges) startSaving()
-            } catch (error) {
-              // Nothing catches a problem in this step, so show it here.
-              if (!error.fromPlain) throw error
-              status.set('failed')
-              console.error(error)
-              showOnPage(error.message, error.subject, error.line)
-            }
-          })
+          if (!loaded) return fail()
+          let data
+          try {
+            data = inLine(line, () => takePart(loaded.data))
+          } catch (error) {
+            // Nothing catches a problem in this step, so show it here.
+            status.set('failed')
+            return showError(error)
+          }
+          // What a visitor added while the list was loading stays.
+          const early = Array.isArray(data) && Array.isArray(remembered.value) ? remembered.value : []
+          try {
+            runAll([
+              () => status.set('ready'),
+              () => remembered.set(data),
+              () => savesChanges && inLine(line, startSaving),
+              () => early.length > 0 && remembered.set([...data, ...early]),
+            ])
+          } catch (error) {
+            showError(error)
+          }
+        })
         return {
           andSaveChanges() {
             savesChanges = true
@@ -679,7 +847,9 @@
       // A list that Plain loads from a Google Sheet that anyone with the link can view.
       // The first row of the sheet holds the names of the parts.
       fromSheet(link) {
-        const id = typeof link === 'string' ? link.match(/\/spreadsheets\/d\/([\w-]+)/) : null
+        done()
+        // With two Google accounts the link has /u/1/ in it.
+        const id = typeof link === 'string' ? link.match(/\/spreadsheets(?:\/u\/\d+)?\/d\/([\w-]+)/) : null
         if (!id) {
           throw problem(
             `"fromSheet" needs the link of a Google Sheet, like "https://docs.google.com/spreadsheets/d/.../edit", but I got ${describeType(link)}. ` +
@@ -710,19 +880,18 @@
             () => null
           )
           .catch(() => null)
-          .then((table) => {
+          .then((table) => inLine(line, () => {
             if (!table) {
               status.set('failed')
-              return inLine(line, () =>
-                warn(
-                  `I can't load "${name}" from the Google Sheet. In the sheet, click Share and choose "Anyone with the link". ` +
-                    'Also check the link and your internet connection.'
-                )
+              return warn(
+                `I can't load "${name}" from the Google Sheet. In the sheet, click Share and choose "Anyone with the link". ` +
+                  'Also check the link and your internet connection.'
               )
             }
             // "Student Name" in the first row becomes the part "student-name".
-            const parts = table.cols.map((column) =>
-              column.label.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+            const labels = table.cols.map((column) => String(column.label ?? '').trim())
+            const parts = labels.map((label) =>
+              label.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
             )
             if (parts.every((part) => part === '')) {
               status.set('failed')
@@ -732,23 +901,41 @@
                 line
               )
             }
+            // Each column with a name needs a part of its own.
+            parts.forEach((part, index) => {
+              if (labels[index] === '') return
+              let own = part || `column-${index + 1}`
+              for (let count = 2; parts.indexOf(own) < index && parts.includes(own); count++) {
+                own = `${part}-${count}`
+              }
+              if (own === part) return
+              parts[index] = own
+              warn(
+                part
+                  ? `The Google Sheet for "${name}" has two columns with the name "${part}". I call the second one "${own}".`
+                  : `The Google Sheet for "${name}" has the column name "${labels[index]}", without letters or numbers. I call it "${own}".`
+              )
+            })
             const items = []
-            for (const row of table.rows) {
+            for (const row of table.rows || []) {
               const item = {}
               row.c.forEach((cell, index) => {
                 if (parts[index] === '') return
                 // A date comes as code. Its written form is what the sheet shows.
                 const isDate = /^(date|datetime|timeofday)$/.test(table.cols[index].type)
-                item[parts[index]] = !cell || cell.v === null ? '' : isDate ? cell.f : cell.v
+                item[parts[index]] = !cell || cell.v === null ? '' : isDate ? cell.f ?? cell.v : cell.v
               })
               if (Object.values(item).some((value) => value !== '')) items.push(item)
             }
             status.set('ready')
             remembered.set(items)
-          })
+          }))
+          .catch(showError)
       },
       // A list of texts or numbers. Without items, the list starts empty.
       asList(...items) {
+        // asList(["a", "b"]) means the same as asList("a", "b").
+        if (items.length === 1 && Array.isArray(items[0])) items = items[0]
         const remembered = start(items)
         const sentence = addSentence(
           items.length === 0
@@ -826,7 +1013,8 @@
     const test = (word, words, compare) => (value) => {
       done()
       return next(
-        (item) => compare(read(item), readPart(value)),
+        // In an action the value can be a detail of the event, such as theText.
+        (item, details = {}) => compare(read(item), readPart(resolve(value, details))),
         `${part} ${words} ${sayValue(value)}`,
         `${start}.${word}(${codeOf(value)})`
       )
@@ -855,10 +1043,10 @@
             const items = remembered.value
             if (!Array.isArray(items)) {
               throw problem(
-                `I can't use "where" here, because "${name}" is ${describeType(items)}. "where" only works on lists.`
+                `I can't use "where" here, because "${sayValue(remembered)}" is ${describeType(items)}. "where" only works on lists.`
               )
             }
-            return items.filter(matches).length
+            return items.filter((item) => matches(item)).length
           },
           `the number of ${sayValue(remembered)} where ${text}`,
           codeOfTest
@@ -877,7 +1065,7 @@
           const items = remembered.value
           if (!Array.isArray(items)) {
             throw problem(
-              `I can't use "total" here, because "${name}" is ${describeType(items)}. "total" only works on lists.`
+              `I can't use "total" here, because "${sayValue(remembered)}" is ${describeType(items)}. "total" only works on lists.`
             )
           }
           let sum = 0
@@ -885,7 +1073,7 @@
             const number = item === null || typeof item !== 'object' ? NaN : Number(item[part])
             if (Number.isNaN(number)) {
               throw problem(
-                `I can't add up "${part}", because an item in "${name}" has no number with that name.`
+                `I can't add up "${part}", because an item in "${sayValue(remembered)}" has no number with that name.`
               )
             }
             sum += number
@@ -985,7 +1173,7 @@
       if (!details.hasItem) {
         throw problem('"theItem" only works for something inside a row of a list.')
       }
-      return details.item
+      return newestOf(details.item, details.list)
     }
     if (value === theText) {
       if (details.text === undefined) throw problem('"theText" only works inside isTyped.')
@@ -1004,7 +1192,7 @@
     }
     if (formFields.has(value)) {
       needsForm('theField', details)
-      if (!(value.name in details.form)) {
+      if (!Object.hasOwn(details.form, value.name)) {
         throw problem(
           `This form has no field with the name "${value.name}".` +
             didYouMean(value.name, Object.keys(details.form))
@@ -1018,12 +1206,12 @@
 
   function increase(name) {
     const remembered = the(name)
-    return action(() => remembered.increase(), `increase ${name}`, `increase(${codeOf(name)})`)
+    return action(() => remembered.increase(), `increase ${sayValue(remembered)}`, `increase(${codeOf(name)})`)
   }
 
   function decrease(name) {
     const remembered = the(name)
-    return action(() => remembered.decrease(), `decrease ${name}`, `decrease(${codeOf(name)})`)
+    return action(() => remembered.decrease(), `decrease ${sayValue(remembered)}`, `decrease(${codeOf(name)})`)
   }
 
   function set(name) {
@@ -1050,7 +1238,16 @@
         done()
         const remembered = the(name)
         return action(
-          (details) => remembered.add(resolve(value, details)),
+          (details) => {
+            const item = resolve(value, details)
+            // An item that is in a list already gets a copy. So a change in the cart
+            // does not change the product.
+            const isInList = !isText(item) && ownLists().some((list) => list.value.includes(item))
+            if (!isInList) return remembered.add(item)
+            const copy = { ...item }
+            copiedFrom.set(copy, item)
+            remembered.add(copy)
+          },
           `add ${sayValue(value)} to ${sayValue(remembered)}`,
           `${code}.to(${codeOf(name)})`
         )
@@ -1068,16 +1265,27 @@
         const text = `remove ${sayValue(value)} from ${sayValue(remembered)}`
         const codeWithList = `${code}.from(${codeOf(name)})`
         if (value !== eachItem) {
-          return action((details) => remembered.remove(resolve(value, details)), text, codeWithList)
+          const removeItem = (details) => {
+            const item = resolve(value, details)
+            const items = remembered.value
+            // An item of another list can have a copy here, made by `add`.
+            const copy =
+              Array.isArray(items) && !isText(item) && !items.includes(item) && details.list !== remembered
+                ? items.find((other) => originOf(other) === originOf(item))
+                : undefined
+            remembered.remove(copy || item)
+          }
+          return action(removeItem, text, codeWithList)
         }
         // remove(each) takes out all items, or with `where` the items that pass a test.
-        const removeWhere = (matches) => () => {
+        const removeWhere = (matches) => (details) => {
           if (!Array.isArray(remembered.value)) {
             throw problem(
-              `I can't remove each item from "${name}", because it is ${describeType(remembered.value)}, not a list.`
+              `I can't remove each item from "${sayValue(remembered)}", because it is ${describeType(remembered.value)}, not a list.`
             )
           }
-          remembered.set(remembered.value.filter((item) => !matches(item)))
+          const left = remembered.value.filter((item) => !matches(item, details))
+          if (left.length < remembered.value.length) remembered.set(left)
         }
         const removeAll = action(removeWhere(() => true), text, codeWithList)
         removeAll.where = (part) => {
@@ -1101,7 +1309,7 @@
         else if (typeof value === 'string') remembered.set('')
         else {
           throw problem(
-            `I can't empty "${name}", because it is ${describeType(value)}. "empty" only works on lists and texts.`
+            `I can't empty "${sayValue(remembered)}", because it is ${describeType(value)}. "empty" only works on lists and texts.`
           )
         }
       },
@@ -1130,10 +1338,7 @@
           to(value) {
             doneOf()
             return action(
-              (details) => {
-                const now = resolve(value, details)
-                for (const item of [...list.value]) list.change(item, { [part]: now })
-              },
+              (details) => list.changeEach({ [part]: resolve(value, details) }),
               `change ${part} of each item of ${sayValue(list)} to ${sayValue(value)}`,
               `${codeWithList}.to(${codeOf(value)})`
             )
@@ -1146,10 +1351,10 @@
         const doneOf = begin(codeWithItem, '.to(...) or .by(...)')
         // Finds the list that holds the item, and replaces the part of the item.
         const changeIn = (details, newValue) => {
-          const target = resolve(item, details)
-          const list = [...valuesByName.values()].find(
-            (remembered) => Array.isArray(remembered.value) && remembered.value.includes(target)
-          )
+          const target = newestOf(resolve(item, details), details.list)
+          const lists = ownLists().filter((list) => list.value.includes(target))
+          // The list of the row comes first.
+          const list = lists.includes(details.list) ? details.list : lists[0]
           if (!list) {
             throw problem("I can't change this item, because it is not in a list that I remember.")
           }
@@ -1192,13 +1397,6 @@
 
   // Checks the actions of a line and returns how they read in a sentence.
   function useActions(word, actions) {
-    for (const each of actions.length > 0 ? actions : [undefined]) {
-      if (typeof each === 'function') continue
-      throw problem(
-        `"${word}" needs an action, like ${word}(increase("count")), but I got ${describeType(each)}. ` +
-          'If you used set, add or remove, finish it with .to(...) or .from(...).'
-      )
-    }
     for (const each of actions) {
       unusedActions.delete(each)
       // An `after` inside another line is part of that line, not a line of its own.
@@ -1207,14 +1405,22 @@
         startsAlone.delete(each)
       }
     }
+    // Check after the loop, so the good actions do not give a warning of their own.
+    for (const each of actions.length > 0 ? actions : [undefined]) {
+      if (typeof each === 'function') continue
+      forgetLine(codes.get(each))
+      throw problem(
+        `"${word}" needs an action, like ${word}(increase("count")), but I got ${describeType(each)}. ` +
+          'If you used set, add or remove, finish it with .to(...) or .from(...).'
+      )
+    }
     return listOf(actions.map((each) => plainActions.get(each) || 'run a function'))
   }
 
   function runActions(actions, details, ownArguments) {
-    for (const each of actions) {
-      if (plainActions.has(each)) each(details)
-      else each(...ownArguments)
-    }
+    runAll(
+      actions.map((each) => () => (plainActions.has(each) ? each(details) : each(...ownArguments)))
+    )
   }
 
   // ---- Finding elements ----
@@ -1228,8 +1434,33 @@
   // A number field and a slider give a number. Other fields give text,
   // so a postal code such as "007" stays as it was typed.
   const isNumberField = (field) => field.type === 'number' || field.type === 'range'
-  const valueOfField = (field) =>
-    isNumberField(field) && field.value !== '' ? Number(field.value) : field.value
+  const isField = (element) => element.matches('input, select, textarea')
+  // An element that someone can type in, such as <div contenteditable>, has only its text.
+  const valueOfField = (field) => {
+    if (!isField(field)) return field.textContent
+    return isNumberField(field) && field.value !== '' ? Number(field.value) : field.value
+  }
+  // The name can also stand for a group, such as a <fieldset> with radio buttons.
+  const changedField = (element, event) => (isField(element) ? element : event.target)
+
+  // The fields of a form as named parts.
+  function readForm(form) {
+    const data = Object.fromEntries(new FormData(form))
+    const fields = [...form.elements].filter((field) => field.name && !field.matches(':disabled'))
+    for (const field of fields) {
+      const { name, type } = field
+      if (isNumberField(field)) data[name] = valueOfField(field)
+      if (type === 'select-multiple') data[name] = [...field.selectedOptions].map((option) => option.value)
+      if (type === 'radio' && !Object.hasOwn(data, name)) data[name] = ''
+      if (type === 'checkbox') {
+        // One checkbox is true or false. Several with one name give a list of what is ticked.
+        const group = fields.filter((other) => other.type === 'checkbox' && other.name === name)
+        data[name] =
+          group.length === 1 ? field.checked : group.filter((other) => other.checked).map((other) => other.value)
+      }
+    }
+    return data
+  }
 
   // The text that stands in the button itself, without the text of an icon or a badge in it.
   function ownText(element) {
@@ -1262,32 +1493,49 @@
       }
     }
     read(element)
-    return text.trim()
+    return text.replace(/\s+/g, ' ').trim()
+  }
+
+  // True when the text is the name of this element, and not of one inside or around it.
+  function isNamedByText(element, name) {
+    if (element.matches('script, style, template, title') || !hasName(element, name)) return false
+    if (isButton(element)) return true
+    const button = element.closest('button, a')
+    if (button && hasName(button, name)) return false
+    return ![...element.children].some((child) => textOf(child) === name)
   }
 
   function needsName(name) {
-    if (typeof name === 'string') return
+    if (typeof name === 'string' && name.trim() !== '') return
     throw problem(
-      `I need the name of an element here, like "total" or "Add one", but I got ${describeType(name)}.`
+      `I need the name of an element here, like "total" or "Add one", but I got ${name === undefined || typeof name !== 'string' ? describeType(name) : 'an empty text'}.`
     )
   }
 
-  function search(root, name) {
-    needsName(name)
+  function searchByName(root, name) {
     const all = [...root.querySelectorAll('*')]
-    const hasText = (element) =>
-      !element.matches('script, style, template') &&
-      hasName(element, name) &&
-      ![...element.children].some((child) => textOf(child) === name)
     const ways = [
       (element) => element.id === name,
       (element) => element.classList.contains(name),
-      hasText,
+      (element) => isNamedByText(element, name),
     ]
     for (const way of ways) {
       const found = all.filter(way)
       if (found.length > 0) return found
     }
+    return []
+  }
+
+  // A name such as "menu" or "b" is also an HTML tag. It is a CSS selector only when
+  // nothing on the page has that name. "Body" with a capital letter is never one.
+  const isSelector = (name) =>
+    !/^[A-Z]/.test(name) &&
+    [document, ...templateContents()].every((root) => searchByName(root, name).length === 0)
+
+  function search(root, name) {
+    needsName(name)
+    const found = searchByName(root, name)
+    if (found.length > 0 || !isSelector(name)) return found
     try {
       return [...root.querySelectorAll(name)]
     } catch {
@@ -1297,11 +1545,19 @@
 
   // The element with this name that the event happened in, if there is one.
   function findNamed(target, name) {
+    let canHaveText = true
     for (let element = target; element && element.matches; element = element.parentElement) {
       if (element.id === name || element.classList.contains(name)) return element
-      if (isButton(element) && hasName(element, name)) return element
+      if (isButton(element)) {
+        if (hasName(element, name)) return element
+      } else if (canHaveText) {
+        // Other text counts too, but a button with the same text goes first.
+        if (isNamedByText(element, name) && !searchByName(document, name).some(isButton)) return element
+        // The elements around it hold this text too. So they can stop looking early.
+        canHaveText = name.includes(textOf(element))
+      }
       try {
-        if (element.matches(name)) return element
+        if (element.matches(name) && isSelector(name)) return element
       } catch {
         // the name is not a CSS selector
       }
@@ -1364,21 +1620,42 @@
     return search(document, name)
   }
 
-  function setText(element, text) {
-    text = String(text)
+  // How a value reads on the page. Nothing stays empty, and a list gets commas.
+  function toText(value) {
+    if (value === null || value === undefined) return ''
+    return Array.isArray(value) ? value.map(toText).join(', ') : String(value)
+  }
+
+  function setText(element, value) {
+    const text = toText(value)
     if (element.textContent !== text) element.textContent = text
   }
 
-  // Puts a value in an element of a row. A checkbox gets a tick, a field gets its text.
+  // Puts a value in an element. A checkbox gets a tick, a field gets its text.
   function setContent(element, value) {
-    writtenByPlain.add(element)
     if (element.matches('input[type=checkbox]')) {
-      element.checked = value === true
-    } else if (element.matches('input, select, textarea')) {
-      if (element.value !== String(value)) element.value = String(value)
+      element.checked = element.defaultChecked = value === true
+    } else if (isField(element)) {
+      const text = toText(value)
+      // A form that is emptied goes back to the default. In a row that is the text of the item.
+      if ('defaultValue' in element && element.defaultValue !== text) element.defaultValue = text
+      if (element.value !== text) element.value = text
     } else {
       setText(element, value)
     }
+  }
+
+  // Shows or hides an element. It gets back the display that it had before.
+  const ownDisplays = new WeakMap()
+  function setShown(element, isShown) {
+    const { style } = element
+    if (!isShown) {
+      if (style.display !== 'none') ownDisplays.set(element, style.display)
+      style.display = 'none'
+      return
+    }
+    element.removeAttribute('hidden')
+    if (style.display === 'none') style.display = ownDisplays.get(element) || ''
   }
 
   // ---- show ----
@@ -1393,6 +1670,15 @@
   // also when someone typed them. So 10 is more than 9.
   const isNumberLike = (value) =>
     typeof value === 'number' || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value)))
+  // A list has no size of its own here. A list that still loads can become something else.
+  function needsNoList(remembered, value, word) {
+    if (!Array.isArray(remembered.value) || Array.isArray(value) || statusOf(remembered) !== 'ready') return
+    const name = codeOf(remembered).replace(/^the\((.*)\)$/, '$1')
+    throw problem(
+      `I can't use "${word}" here, because "${sayValue(remembered)}" is a list. ` +
+        `For the number of items, use countOf(${name}).`
+    )
+  }
   const isMore = (a, b) => (isNumberLike(a) && isNumberLike(b) ? Number(a) > Number(b) : a > b)
   const isLess = (a, b) => (isNumberLike(a) && isNumberLike(b) ? Number(a) < Number(b) : a < b)
 
@@ -1435,13 +1721,17 @@
         done()
         return addTest(join, isTrue, `${sayValue(remembered)} ${text}`)
       }
+      const compared = (wordInCode, words, compare) => (value) =>
+        word(() => {
+          const other = readPart(value)
+          needsNoList(remembered, other, wordInCode)
+          return compare(remembered.value, other)
+        }, `${words} ${sayValue(value)}`)
       return {
-        is: (value) => word(() => remembered.value === readPart(value), `is ${sayValue(value)}`),
-        isNot: (value) => word(() => remembered.value !== readPart(value), `is not ${sayValue(value)}`),
-        isMoreThan: (value) =>
-          word(() => isMore(remembered.value, readPart(value)), `is more than ${sayValue(value)}`),
-        isLessThan: (value) =>
-          word(() => isLess(remembered.value, readPart(value)), `is less than ${sayValue(value)}`),
+        is: compared('is', 'is', (a, b) => a === b),
+        isNot: compared('isNot', 'is not', (a, b) => a !== b),
+        isMoreThan: compared('isMoreThan', 'is more than', isMore),
+        isLessThan: compared('isLessThan', 'is less than', isLess),
         isEmpty: () => word(() => sizeOf(remembered.value, 'isEmpty') === 0, 'is empty'),
         isNotEmpty: () => word(() => sizeOf(remembered.value, 'isNotEmpty') > 0, 'is not empty'),
         // For a value that comes from a web address.
@@ -1462,8 +1752,8 @@
         needsOnPage(name)
         addSentence(`Show ${listOf(parts.map(sayValue))} in ${quote(name)}.`)
         keepUpToDate(() => {
-          const text = parts.map(readPart).join('')
-          for (const element of named(name)) setText(element, text)
+          const text = parts.map((part) => toText(readPart(part))).join('')
+          for (const element of named(name)) setContent(element, text)
         })
       },
       onlyIf(test) {
@@ -1474,7 +1764,7 @@
         return onlyIf(
           test,
           (isTrue) => {
-            for (const element of named(name)) element.style.display = isTrue ? '' : 'none'
+            for (const element of named(name)) setShown(element, isTrue)
           },
           code,
           (condition) => {
@@ -1558,19 +1848,30 @@
       throw problem('I already remember "page". "pages" needs that name, and it works once per page.')
     }
     names.forEach(needsOnPage)
-    const fromAddress = () => {
-      const name = decodeURIComponent(location.hash.slice(1))
-      return names.includes(name) ? name : names[0]
+    const nameIn = (hash) => {
+      try {
+        return decodeURIComponent(hash.slice(1))
+      } catch {
+        return hash.slice(1) // such as "#50%"
+      }
     }
-    const page = makeValue(fromAddress(), 'page')
+    const inAddress = () => nameIn(location.hash)
+    const page = makeValue(names.includes(inAddress()) ? inAddress() : names[0], 'page')
+    let shownPage = page.value
     codes.set(page, 'the("page")')
     valuesByName.set('page', page)
-    addEventListener('hashchange', () => page.set(fromAddress()))
+    addEventListener('hashchange', () => {
+      const name = inAddress()
+      if (names.includes(name)) page.set(name)
+      // A link to another place on the page, such as #questions, leaves the open part as it is.
+      else if (name === '' || !document.getElementById(name)) page.set(names[0])
+    })
     // A click on a link to a part opens it here. So it also works on a page with a <base>.
     document.addEventListener('click', (event) => {
       const link = event.target.closest && event.target.closest('a[href^="#"]')
-      const name = link && link.getAttribute('href').slice(1)
-      if (!names.includes(name)) return
+      const name = link && nameIn(link.getAttribute('href'))
+      // With one of these keys the browser opens the link in a new tab.
+      if (!names.includes(name) || event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
       page.set(name)
     })
@@ -1580,12 +1881,17 @@
         throw problem(`There is no page "${now}".` + didYouMean(String(now), names))
       }
       for (const name of names) {
-        for (const element of named(name)) element.style.display = name === now ? '' : 'none'
-        for (const link of document.querySelectorAll(`a[href="#${name}"]`)) {
-          link.classList.toggle('chosen', name === now)
-        }
+        for (const element of named(name)) setShown(element, name === now)
       }
-      if (fromAddress() !== now) location.hash = now
+      for (const link of document.querySelectorAll('a[href^="#"]')) {
+        const name = nameIn(link.getAttribute('href'))
+        if (names.includes(name)) link.classList.toggle('chosen', name === now)
+      }
+      if (now === shownPage) return
+      shownPage = now
+      // The first part also shows at an address without a name of a part.
+      const isRight = inAddress() === now || (now === names[0] && !names.includes(inAddress()))
+      if (!isRight) location.hash = now
     })
     addSentence(
       `The page has the parts ${listOf(names.map(quote))}. Show the part that the address names. ` +
@@ -1599,21 +1905,41 @@
   // So `when` also works for elements that appear later.
   const listeners = {}
 
+  // A click on a <label> makes the browser send a second click, to its field.
+  // These are that label and that field, until the second click came.
+  let clickedLabel = null
+
   function listen(eventType, name, handle) {
     const line = currentLine
     if (!listeners[eventType]) {
       const registered = (listeners[eventType] = [])
       document.addEventListener(eventType, (event) => {
-        for (const { name, handle, line } of registered) {
-          const element = findNamed(event.target, name)
-          if (!element) continue
-          const row = findRow(element)
-          const details = { hasItem: !!row, item: row && rowItems.get(row) }
-          inLine(line, () => handle(details, element, event))
+        const isSecond = eventType === 'click' && clickedLabel && clickedLabel.control === event.target
+        const label = isSecond ? clickedLabel : null
+        if (eventType === 'click') {
+          const around = event.target.closest && event.target.closest('label')
+          clickedLabel = !isSecond && around && around.control !== event.target ? around : null
+          setTimeout(() => (clickedLabel = null))
         }
+        runAll(
+          registered.map(({ name, handle, line }) => () => {
+            const element = findNamed(event.target, name) || formOfButton(eventType, event.target, name)
+            // An element around the label got the first click already.
+            if (!element || (label && element.contains(label))) return
+            const row = findRow(element)
+            const details = { hasItem: !!row, item: row && rowItems.get(row), list: row && rowLists.get(row) }
+            inLine(line, () => handle(details, element, event))
+          })
+        )
       })
     }
     listeners[eventType].push({ name, handle, line })
+  }
+
+  // when("Add").isSubmitted(...) can also use the text of the button that sends the form.
+  function formOfButton(eventType, form, name) {
+    if (eventType !== 'submit') return null
+    return [...form.elements].some((field) => isButton(field) && hasName(field, name)) ? form : null
   }
 
   function warnIfMissing(name) {
@@ -1654,12 +1980,13 @@
         `When the mouse leaves ${quote(name)}`,
         fromOutside
       ),
-      isTyped: on('isTyped', 'input', `When someone types in ${quote(name)}`, (details, field) => {
-        details.text = valueOfField(field)
+      isTyped: on('isTyped', 'input', `When someone types in ${quote(name)}`, (details, element, event) => {
+        details.text = valueOfField(changedField(element, event))
         return [details.text]
       }),
       // For a checkbox the choice is true or false. For other fields it is the chosen text.
-      isChanged: on('isChanged', 'change', `When ${quote(name)} is changed`, (details, field) => {
+      isChanged: on('isChanged', 'change', `When ${quote(name)} is changed`, (details, element, event) => {
+        const field = changedField(element, event)
         details.choice = field.type === 'checkbox' ? field.checked : valueOfField(field)
         return [details.choice]
       }),
@@ -1670,18 +1997,15 @@
         const test = withOnlyIf(`when(${codeOf(name)}).isSubmitted(...)`, (condition) => {
           sentence.text = `${start} and empty the form, only if ${condition}.`
         })
-        listen('submit', name, (details, form, event) => {
+        listen('submit', name, (details, element, event) => {
+          const form = event.target
           event.preventDefault()
           // While the test is false, the form keeps what someone typed.
           if (!test.isOn()) return
-          details.form = Object.fromEntries(new FormData(form))
-          for (const field of form.elements) {
-            if (field.name in details.form && isNumberField(field)) {
-              details.form[field.name] = valueOfField(field)
-            }
-          }
-          runActions(actions, details, [details.form, details.item])
+          details.form = readForm(form)
+          // Empty the form first. An action can put a new text in a form that is in a row.
           form.reset()
+          runActions(actions, details, [details.form, details.item])
         })
         return test.words
       },
@@ -1717,10 +2041,18 @@
         const wanted = keyNames[key.toLowerCase()] || key.toLowerCase()
         const line = currentLine
         document.addEventListener('keydown', (event) => {
-          if (event.key.toLowerCase() !== wanted) return
+          // Some browsers send this event without a key when they fill in a field.
+          if (!event.key || event.key.toLowerCase() !== wanted) return
+          // Ctrl+C is a shortcut of the browser, not the key C.
+          const isShortcut = event.ctrlKey || event.metaKey || event.altKey
+          if (isShortcut && event.key.length === 1 && !event.getModifierState('AltGraph')) return
           // Someone who types in a field means the letters, not a command. Escape still works.
           const isInField =
-            event.target.matches && event.target.matches('input, textarea, select, [contenteditable]')
+            event.target.matches &&
+            event.target.matches('input, textarea, select, [contenteditable]') &&
+            !event.target.matches(
+              '[type=checkbox], [type=button], [type=submit], [type=reset], [type=image], [type=file], [type=color]'
+            )
           if (isInField && wanted !== 'escape') return
           if (test.isOn()) inLine(line, () => runActions(actions, {}, []))
         })
@@ -1751,7 +2083,7 @@
           })
         }
         addSentence(
-          `Let someone choose ${name} with the buttons ${listOf(options.map(quote))}. ` +
+          `Let someone choose ${sayValue(remembered)} with the buttons ${listOf(options.map(quote))}. ` +
             'Mark the chosen button as "chosen".'
         )
       },
@@ -1796,6 +2128,8 @@
 
   // The item that belongs to each row element.
   const rowItems = new WeakMap()
+  // The remembered list that each row element belongs to.
+  const rowLists = new WeakMap()
 
   function findRow(element) {
     for (let current = element; current; current = current.parentElement) {
@@ -1820,8 +2154,12 @@
 
     const showIn = (read, describe, filter, shared) => (name) => {
       done()
-      const container = findAll(name)[0]
-      const template = shared ? shared.template : container.querySelector(':scope > template')
+      let container = findAll(name)[0]
+      // In a <table> the browser can put the template in a <tbody>.
+      const template = shared
+        ? shared.template
+        : container.querySelector(':scope > template, :scope > tbody > template')
+      if (template && !shared) container = template.parentNode
       if (template && template.content.children.length !== 1) {
         throw problem(
           `The <template> in "${name}" must have one element around the whole row, ` +
@@ -1870,13 +2208,20 @@
       // Keeps the items that pass a test on one named part: where("done").is(true)
       where(part) {
         return partTests(part, `showEach(${codeOf(source)})`, (matches, text) =>
-          words(() => read().filter(matches), `${filter} where ${text}`)
+          words(() => read().filter((item) => matches(item)), `${filter} where ${text}`)
         )
       },
       // Orders the items by one named part, from low to high or from A to Z.
       sortedBy(part) {
-        const readSorted = () =>
-          [...read()].sort((a, b) => compare(isText(a) ? a : a[part], isText(b) ? b : b[part]))
+        const line = currentLine
+        const readSorted = () => {
+          const items = read()
+          // The parts can come later, so only a name that looks like another one is wrong.
+          const names = new Set(items.flatMap((item) => (isText(item) ? [] : Object.keys(item))))
+          const hint = names.size === 0 || names.has(part) ? '' : didYouMean(String(part), names)
+          if (hint) inLine(line, () => warn(`No item has the part "${part}", so I can't sort by it.` + hint))
+          return [...items].sort((a, b) => compare(isText(a) ? a : a[part], isText(b) ? b : b[part]))
+        }
         return words(readSorted, `${filter}, sorted by ${part},`)
       },
       // Orders a list of texts or numbers.
@@ -1892,12 +2237,17 @@
 
   // Orders two values: numbers by size, texts by the alphabet.
   function compare(a, b) {
-    if (typeof a === 'number' && typeof b === 'number') return a - b
-    return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
+    if (isNumberLike(a) && isNumberLike(b)) return Number(a) - Number(b)
+    return toText(a).localeCompare(toText(b), undefined, { numeric: true, sensitivity: 'base' })
   }
 
+  // The text to search in. A part that is true or false has no text that someone sees.
   function textOfItem(item) {
-    return isText(item) ? String(item) : Object.values(item).join(' ')
+    if (isText(item)) return toText(item)
+    return Object.values(item)
+      .filter((part) => typeof part !== 'boolean')
+      .map((part) => (isText(part) || Array.isArray(part) ? toText(part) : ''))
+      .join(' ')
   }
 
   function updateRows(list, oldRows, items) {
@@ -1913,7 +2263,7 @@
     const rows = items.map((item) => {
       // An item that `change` made takes over the row of the item it replaced.
       const kept = oldRowsByItem.get(item) || oldRowsByItem.get(previousVersions.get(item))
-      const row = (kept && kept.shift()) || createRow(template, item)
+      const row = (kept && kept.shift()) || createRow(list, item)
       if (row.item !== item) {
         row.item = item
         rowItems.set(row.element, item)
@@ -1940,11 +2290,12 @@
     return rows
   }
 
-  function createRow(template, item) {
+  function createRow({ template, source }, item) {
     const element = template
       ? template.content.firstElementChild.cloneNode(true)
       : document.createElement('li')
     rowItems.set(element, item)
+    if (source) rowLists.set(element, source)
     return { item, element }
   }
 
@@ -1973,14 +2324,22 @@
     // An item with named parts: each part goes in the element with that class.
     needsTemplate(list)
     let filled = 0
-    for (const [part, text] of Object.entries(item)) {
-      for (const target of [element, ...element.querySelectorAll('*')]) {
+    // A card or a list inside the row has items of its own. Leave those alone.
+    const targets = [element, ...element.querySelectorAll('*')].filter((target) => {
+      for (let around = target; around !== element; around = around.parentElement) {
+        if (rowItems.has(around)) return false
+      }
+      return true
+    })
+    for (const [part, value] of Object.entries(item)) {
+      for (const target of targets) {
         if (!target.classList.contains(part)) continue
-        setContent(target, text)
+        writtenByPlain.add(target)
+        setContent(target, value)
         filled++
       }
     }
-    if (filled === 0) {
+    if (filled === 0 && Object.keys(item).length > 0) {
       const parts = Object.keys(item).map(quote).join(', ')
       throw problem(
         `The <template> in "${list.name}" has no place for the item. ` +
@@ -2009,16 +2368,20 @@
           missingMessage(name, [list.template.content], `in the <template> of "${list.name}"`)
         )
       }
+      writtenByPlain.add(target)
       setContent(target, text)
     }
   }
 
   // ---- use ----
 
+  const usedTemplates = new Set()
+
   // A value on a tag is always text. "3" becomes a number, "true" becomes true.
+  // A phone number or a code such as "007" stays text.
   function fromText(text) {
     if (text === 'true' || text === 'false') return text === 'true'
-    return text.trim() !== '' && Number.isFinite(Number(text)) ? Number(text) : text
+    return /^-?(0|[1-9]\d{0,14})(\.\d+)?$/.test(text.trim()) ? Number(text) : text
   }
 
   // Fills each tag with this name from the <template> with the same id:
@@ -2044,7 +2407,17 @@
           `but it has ${template.content.children.length}.`
       )
     }
+    if (usedTemplates.has(name)) {
+      return warn(`I already use "${name}". One line is enough for all its tags.`)
+    }
+    usedTemplates.add(name)
     addSentence(`Use the template ${quote(name)} for each <${name}> on the page.`)
+
+    // The tag itself takes no room. The page lays out what is in it. The CSS of the
+    // page goes before this rule, and a hidden tag stays hidden.
+    const style = document.createElement('style')
+    style.textContent = `:where(${name}:not([hidden])) { display: contents }`
+    document.head.append(style)
 
     const list = { name, template }
     const filled = new WeakSet()
@@ -2060,8 +2433,6 @@
           throw problem(`The <template> "${name}" holds a <${name}> itself. That would never end.`)
         }
         const element = template.content.firstElementChild.cloneNode(true)
-        // The tag itself takes no room. The page lays out what is in it.
-        if (!tag.style.display) tag.style.display = 'contents'
         tag.append(element)
 
         // Each value on the tag becomes a named part of the item.
@@ -2075,6 +2446,8 @@
         if (source !== null) {
           const remembered = the(source)
           delete typed.from
+          // The parts of earlier items. They become empty when the new item lacks them.
+          const blank = {}
           keepUpToDate(() => {
             const loaded = remembered.value
             // Until the item is there, for example while it loads, the card stays hidden.
@@ -2082,7 +2455,8 @@
             element.style.display = isItem ? '' : 'none'
             if (!isItem) return
             const item = { ...typed, ...loaded }
-            fillRow(list, element, item)
+            fillRow(list, element, { ...blank, ...item })
+            for (const part of Object.keys(item)) blank[part] = ''
             rowItems.set(tag, item)
           })
           continue
@@ -2127,6 +2501,29 @@
     theField,
   }
 
+  // What a finished line gives back. No word can come after it.
+  const lineEnds = new WeakSet()
+
+  // Gives a kind problem for a word that does not exist at this place in the line.
+  function withKindProblems(next, line, isEnd) {
+    const result = new Proxy(next, {
+      get(target, name) {
+        const isOther = typeof name !== 'string' || name in Object.prototype || name === 'then' || name === 'toJSON'
+        if (isOther || Object.hasOwn(target, name)) return target[name]
+        forgetLine(line)
+        throw problem(
+          isEnd
+            ? `Nothing can come after ${line}, so ".${name}" does not work there.`
+            : `".${name}" does not work after ${line}.` +
+                (didYouMean(name, Object.keys(target)) || ` Use .${Object.keys(target).join(', .')}.`)
+        )
+      },
+    })
+    codes.set(result, line)
+    if (isEnd) lineEnds.add(result)
+    return result
+  }
+
   // Wraps a word, so Plain knows the text of the line while the word runs.
   // The words that follow in the same line get the same wrap.
   function withLine(code, word) {
@@ -2134,6 +2531,7 @@
       const line = `${code}(${values.map(codeOf).join(', ')})`
       return inLine(line, () => {
         const result = word(...values)
+        if (result === undefined) return withKindProblems({}, line, true)
         const isNextWords =
           result !== null &&
           typeof result === 'object' &&
@@ -2145,7 +2543,7 @@
         for (const [name, value] of Object.entries(result)) {
           next[name] = typeof value === 'function' ? withLine(`${line}.${name}`, value) : value
         }
-        return next
+        return withKindProblems(next, line, false)
       })
     }
   }
@@ -2174,6 +2572,8 @@
     // Gives the names back. Use the words as Plain.set, Plain.add and so on.
     withoutGlobalNames() {
       for (const name of Object.keys(words)) {
+        // Another script can have its own word with this name by now.
+        if (window[name] !== words[name]) continue
         if (namesBefore[name]) Object.defineProperty(window, name, namesBefore[name])
         else delete window[name]
       }

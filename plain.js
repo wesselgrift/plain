@@ -275,10 +275,12 @@
 
   // Cuts long tails such as 0.30000000000000004 and 3.3333333333333335.
   // A number of 1 or more keeps 2 decimals. A smaller one keeps 2 digits, so 0.004 stays 0.004.
-  const tidy = (number) =>
-    Math.abs(number) >= 1 || !Number.isFinite(number)
-      ? Math.round(number * 100) / 100
-      : Number(number.toPrecision(2))
+  const tidy = (number) => {
+    if (!Number.isFinite(number)) return number
+    // First the noise of the computer: 0.1 + 0.2 - 0.3 is 0, not 5.6e-17.
+    const clean = Number(number.toFixed(10))
+    return Math.abs(clean) >= 1 ? Math.round(clean * 100) / 100 : Number(clean.toPrecision(2))
+  }
 
   // The result of a sum before it was tidied. The next step of a sum uses this,
   // so 10 divided by 3, times 3, is 10 and not 9.99.
@@ -312,7 +314,9 @@
     value.plus = math('plus', (a, b) => a + b)
     value.minus = math('minus', (a, b) => a - b)
     value.times = math('times', (a, b) => a * b)
-    value.dividedBy = math('dividedBy', (a, b) => a / b)
+    // A division by 0 has no answer. It gives 0, so a page never shows "Infinity"
+    // when a visitor types 0 or empties a field.
+    value.dividedBy = math('dividedBy', (a, b) => (b === 0 ? 0 : a / b))
   }
 
   function makeValue(initialValue, description) {
@@ -344,13 +348,15 @@
         value = newValue
         for (const watcher of [...watchers]) watcher.run()
       },
+      // An empty text counts as 0 here, as it does in math. A visitor who empties
+      // a number field leaves an empty text.
       increase() {
-        needs('increase', isNumber, 'numbers')
-        remembered.set(value + 1)
+        if (value !== '') needs('increase', isNumber, 'numbers')
+        remembered.set(Number(value) + 1)
       },
       decrease() {
-        needs('decrease', isNumber, 'numbers')
-        remembered.set(value - 1)
+        if (value !== '') needs('decrease', isNumber, 'numbers')
+        remembered.set(Number(value) - 1)
       },
       add(item) {
         needs('add', Array.isArray, 'lists')
@@ -1235,8 +1241,8 @@
       .trim()
   }
 
-  // The elements whose text Plain wrote, such as a row of a list. That text can come
-  // from a visitor, so it is never the name of the element.
+  // The elements of a list row or a card whose text Plain wrote from an item.
+  // That text can come from a visitor, so it is never part of a name.
   const writtenByPlain = new WeakSet()
 
   // True when this text is the name of the element.
@@ -1245,9 +1251,18 @@
     return textOf(element) === name || (isButton(element) && ownText(element) === name)
   }
 
+  // The text of an element, without the text that Plain wrote from an item.
   function textOf(element) {
     if (element.matches('input[type=submit], input[type=button]')) return element.value
-    return element.textContent.trim()
+    let text = ''
+    const read = (parent) => {
+      for (const node of parent.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE) text += node.textContent
+        else if (node.nodeType === Node.ELEMENT_NODE && !writtenByPlain.has(node)) read(node)
+      }
+    }
+    read(element)
+    return text.trim()
   }
 
   function needsName(name) {
@@ -1350,13 +1365,13 @@
   }
 
   function setText(element, text) {
-    writtenByPlain.add(element)
     text = String(text)
     if (element.textContent !== text) element.textContent = text
   }
 
   // Puts a value in an element of a row. A checkbox gets a tick, a field gets its text.
   function setContent(element, value) {
+    writtenByPlain.add(element)
     if (element.matches('input[type=checkbox]')) {
       element.checked = value === true
     } else if (element.matches('input, select, textarea')) {
@@ -1951,6 +1966,7 @@
             'Add the whole form to the list: add(theForm).to(...)'
         )
       }
+      writtenByPlain.add(element)
       return setText(element, item)
     }
 
@@ -1982,6 +1998,7 @@
             "like this: { '.task': todo.task }."
         )
       }
+      writtenByPlain.add(element)
       return setText(element, description)
     }
     needsTemplate(list)

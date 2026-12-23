@@ -294,7 +294,7 @@
       intro.append(text)
       intro.insertAdjacentHTML('beforeend', '<div class="skyline" data-skyline></div>')
     } else {
-      const [color, sprite] = { docs: ['teal', 'check'], examples: ['blue', 'star'] }[pageKind] || ['indigo', 'bubble']
+      const [color, sprite] = { docs: ['teal', 'check'], examples: ['blue', 'star'], research: ['mint', 'flask'] }[pageKind] || ['indigo', 'bubble']
       intro.insertAdjacentHTML(
         'beforeend',
         `<div class="intro-art" data-pixels="${color}" aria-hidden="true"><i data-sprite="${sprite}"></i></div>`
@@ -317,6 +317,7 @@
       <nav class="links" aria-label="Pages">
         <a href="${examplesFolder}index.html"${current(isInFolder)}>Examples</a>
         <a href="${rootFolder}docs.html"${current(pageKind === 'docs')}>Docs</a>
+        <a href="${rootFolder}research.html"${current(pageKind === 'research')}>Research</a>
       </nav>
       <a class="top-cta" href="${plainFile}" download>Download <span aria-hidden="true">↓</span></a>
     `
@@ -331,6 +332,7 @@
           <a href="${rootFolder}index.html">Start</a>
           <a href="${examplesFolder}index.html">Examples</a>
           <a href="${rootFolder}docs.html">Docs</a>
+          <a href="${rootFolder}research.html">Research</a>
         </div>
         <div>
           <small>Get it</small>
@@ -380,6 +382,7 @@
     star: ['...y...', '...y...', 'yyyyyyy', '.yyyyy.', '.yyyyy.', '.yy.yy.', '.y...y.'],
     check: ['......g', '.....gg', 'g...gg.', 'gg.gg..', '.ggg...', '..g....'],
     book: ['.bbbbbbb', 'bwwwwwwb', 'bwkkkwwb', 'bwwwwwwb', 'bwkkkkwb', 'bwwwwwwb', 'bbbbbbbb'],
+    flask: ['..kkkk..', '...kk...', '...kk...', '..kwwk..', '.kwwwwk.', '.kooook.', 'kooooook', 'kkkkkkkk'],
     robot: ['..a..a..', '.wwwwww.', '.wkwwkw.', '.wwwwww.', '.wkkkkw.', '.wwwwww.', '..w..w..'],
     cursor: ['k.......', 'kk......', 'kok.....', 'kook....', 'koook...', 'kooook..', 'koooook.', 'kookkkk.', 'kok.....', 'kk......'],
   }

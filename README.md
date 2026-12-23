@@ -178,6 +178,10 @@ show('Each pays €', the('bill').dividedBy(the('people'))).in('share')
 
 The result stays up to date when a value changes.
 
+A result has 2 decimals at most: 10 divided by 3 is 3.33. The next step of a sum uses the exact number, so 10 divided by 3, times 3, is 10. A division by 0 gives 0.
+
+For a number that a visitor types, use `<input type="number">`. That field gives a number. A normal field gives text.
+
 ### Things that happen
 
 | Line | Happens when |
@@ -244,7 +248,7 @@ These words stand for details of what happened:
 | --- | --- |
 | `theForm` | All the fields of the form that was sent. |
 | `theField('task')` | The text of one field of that form. |
-| `theText` | The text that was typed. |
+| `theText` | The text that was typed. A field with `type="number"` gives a number. |
 | `theChoice` | What was picked. For a checkbox this is `true` or `false`. |
 | `theItem` | The item of the row that was clicked or typed in. |
 

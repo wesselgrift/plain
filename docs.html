@@ -57,7 +57,7 @@
 <div class="entry"><pre data-code="plain">show('Nothing to do.')</pre><p>The exact text of an element also works, for an element without an id.</p></div>
 </div>
 <p>Plain looks for an id first, then a class, then the text. A name that Plain cannot find gives a message with the closest name on the page.</p>
-<ul><li>A button with an icon in it keeps the name of its text. <code>&lt;button>&lt;span>+&lt;/span> Add one&lt;/button></code> is still <code>'Add one'</code>.</li><li>Text that Plain wrote on the page is never a name. So a todo with the text "Nothing to do." does not count as the message with that text.</li></ul>
+<ul><li>A button with an icon in it keeps the name of its text. <code>&lt;button>&lt;span>+&lt;/span> Add one&lt;/button></code> is still <code>'Add one'</code>.</li><li>Text from an item in a list row or a card is never part of a name. So a todo with the text "Nothing to do." does not count as the message with that text.</li></ul>
 <h3>Things to remember</h3>
 <p><code>remember('count').startsAs(0)</code> makes a value with the name <code>count</code>. After that, <code>'count'</code> is its name in each other line.</p>
       </section>
@@ -108,7 +108,7 @@ show('The books did not load.').onlyIf('books').hasFailed()</pre>
 <p>The result stays up to date. Math words also work after <code>countOf</code> and <code>total</code>, and you can put one after another.</p>
 <pre data-code="plain">show('Total: €', the('tickets').times(12)).in('total')</pre>
 <h3>How Plain rounds</h3>
-<ul><li>A result of 1 or more has 2 decimals at most. 10 divided by 3 is 3.33.</li><li>A smaller result keeps 2 digits. So 0.004 stays 0.004.</li><li>The next step of a sum uses the exact number. So 10 divided by 3, times 3, is 10.</li></ul>
+<ul><li>A result of 1 or more has 2 decimals at most. 10 divided by 3 is 3.33.</li><li>A smaller result keeps 2 digits. So 0.004 stays 0.004.</li><li>The next step of a sum uses the exact number. So 10 divided by 3, times 3, is 10.</li><li>A division by 0 gives 0.</li><li>An empty text counts as 0 in math, and for <code>increase</code> and <code>decrease</code>. So an emptied number field does not break the page.</li></ul>
       </section>
 
       <section id="when">

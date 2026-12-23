@@ -2135,3 +2135,85 @@ test('a button with an icon keeps the name of its text', () => {
   assert.equal(isShown(window, '#a'), false)
   assert.deepEqual(messages, [])
 })
+
+// ---- Bugs from the second read ----
+
+test('math hides the noise of the computer, and still keeps small numbers', () => {
+  const window = page('<p id="a"></p><p id="b"></p><p id="zero">zero</p><p id="c"></p>')
+  run(window, `
+    remember('x').startsAs(0.1)
+    remember('small').startsAs(0.004)
+    remember('rest').as(the('x').plus(0.2).minus(0.3))
+    show(the('rest')).in('a')
+    show(the('small').times(1)).in('b')
+    show('zero').onlyIf('rest').is(0)
+    show(the('x').plus(0.2)).in('c')
+  `)
+  assert.equal(text(window, '#a'), '0')
+  assert.equal(text(window, '#b'), '0.004')
+  assert.equal(isShown(window, '#zero'), true)
+  assert.equal(text(window, '#c'), '0.3')
+})
+
+test('a button that show fills keeps the name of its text', () => {
+  const window = page('<button id="b"></button><p id="count"></p>')
+  const messages = warnings(window)
+  const errors = pageErrors(window)
+  run(window, `
+    remember('label').startsAs('Play')
+    remember('count').startsAs(0)
+    show(the('label')).in('b')
+    when('Play').isClicked(increase('count'), set('label').to('Pause'))
+    show(the('count')).in('count')
+  `)
+  click(window, '#b')
+  assert.equal(text(window, '#count'), '1')
+  assert.equal(text(window, '#b'), 'Pause')
+  // The name follows the text. The button is no longer "Play".
+  click(window, '#b')
+  assert.equal(text(window, '#count'), '1')
+  assert.deepEqual([messages, errors], [[], []])
+})
+
+test('text of a visitor inside a button of a row is not the name of that button', () => {
+  const window = page(`
+    <ul id="list"><template><li><button><span class="name"></span></button> <button>Remove <b class="name"></b></button></li></template></ul>
+    <button id="reset">Reset</button><p id="count"></p>
+  `)
+  run(window, `
+    remember('count').startsAs(5)
+    remember('people').asListOf('name').with('Reset').with('Ann')
+    when('Reset').isClicked(set('count').to(0))
+    when('Remove').isClicked(remove(theItem).from('people'))
+    showEach('people').in('list')
+    show(the('count')).in('count')
+  `)
+  click(window, '#list li button')
+  assert.equal(text(window, '#count'), '5', 'a click on the row with the name Reset does nothing')
+  // The fixed text of a button in a row is still its name.
+  click(window, '#list li button + button')
+  assert.deepEqual([...window.the('people').value].map((person) => person.name), ['Ann'])
+  click(window, '#reset')
+  assert.equal(text(window, '#count'), '0')
+})
+
+test('an emptied number field counts as 0, and a division by 0 gives 0', () => {
+  const window = page('<input id="n" type="number"><button>More</button><p id="each"></p>')
+  const errors = pageErrors(window)
+  run(window, `
+    remember('people').startsAs(2)
+    remember('bill').startsAs(30)
+    when('n').isTyped(set('people').to(theText))
+    when('More').isClicked(increase('people'))
+    show(the('bill').dividedBy(the('people'))).in('each')
+  `)
+  type(window, '#n', '0')
+  assert.equal(text(window, '#each'), '0')
+  type(window, '#n', '')
+  assert.equal(text(window, '#each'), '0')
+  click(window, 'button')
+  assert.equal(window.the('people').value, 1)
+  assert.equal(text(window, '#each'), '30')
+  assert.deepEqual(errors, [])
+  assert.equal(problemBoxText(window), '')
+})

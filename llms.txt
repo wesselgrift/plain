@@ -70,7 +70,7 @@ the('tickets').times(12)                     // math: .plus() .minus() .times() 
 the('bill').dividedBy(the('people'))
 ```
 
-- A result of math has 2 decimals at most: 10 divided by 3 is 3.33. A result below 1 keeps 2 digits. The next step of a sum uses the exact number.
+- A result of math has 2 decimals at most: 10 divided by 3 is 3.33. A result below 1 keeps 2 digits. The next step of a sum uses the exact number. A division by 0 gives 0. An empty text counts as 0.
 
 ## When
 

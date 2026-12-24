@@ -118,6 +118,8 @@ Open [demo/todo.html](examples/todo.html) to try it.
 
 Each page shows the code next to the result. You can change the code on the page.
 
+[examples/playground.html](examples/playground.html) is a page to write your own Plain. It can start from each example, and "Copy link" gives a link that holds your code.
+
 | Example | What it shows |
 | --- | --- |
 | [Greeting](examples/greeting.html) | The page follows what you type. |

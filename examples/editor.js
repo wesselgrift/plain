@@ -82,7 +82,7 @@
     }
 
     field.value = field.value.trim()
-    const original = field.value
+    let original = field.value
     paint()
 
     field.addEventListener('input', () => {
@@ -113,6 +113,11 @@
       },
       reset() {
         field.value = original
+        paint()
+      },
+      // Puts other code in the field. "Start again" then goes back to this code.
+      load(text) {
+        original = field.value = text.trim()
         paint()
       },
     }
@@ -206,13 +211,31 @@
   const pageKind = document.body.dataset.page || 'example'
   const isStartPage = pageKind === 'start'
   const isExample = pageKind === 'example'
-  const isInFolder = isExample || pageKind === 'examples'
+  const isPlayground = pageKind === 'playground'
+  const isInFolder = isExample || isPlayground || pageKind === 'examples'
   const examplesFolder = isInFolder ? '' : 'examples/'
   const rootFolder = isInFolder ? '../' : ''
   const plainFile = `${rootFolder}plain.js`
 
   // The examples show the code above the read-back and the HTML, next to the result.
+  // The playground has a bar to start from an example and to share the code.
+  // An example has a link that opens its code in the playground.
   const exampleLayout = `
+    <div class="toolbar">
+      ${
+        isPlayground
+          ? `<label>Start from
+               <select id="example-picker">
+                 <option value="">an example...</option>
+                 <option value="empty">Empty page</option>
+                 ${examples.map(([file, name]) => `<option value="${file}">${name}</option>`).join('')}
+               </select>
+             </label>
+             <button id="copy-link">Copy link</button>
+             <span id="toolbar-note" role="status"></span>`
+          : '<a id="to-playground" href="playground.html">Open in playground <span aria-hidden="true">→</span></a>'
+      }
+    </div>
     <div class="columns">
       <div class="code-column">
         <section class="card">
@@ -274,7 +297,7 @@
       <div class="intro">
         ${isExample ? '<p class="crumbs"><a href="index.html">Examples</a> /</p>' : ''}
       </div>
-      ${isStartPage ? startLayout : isExample ? exampleLayout : ''}
+      ${isStartPage ? startLayout : isExample || isPlayground ? exampleLayout : ''}
       ${
         pageKind === 'examples'
           ? `<div class="example-grid">${examples
@@ -304,7 +327,7 @@
       intro.append(text)
       intro.insertAdjacentHTML('beforeend', '<div class="skyline" data-skyline></div>')
     } else {
-      const [color, sprite] = { docs: ['teal', 'check'], examples: ['blue', 'star'], research: ['mint', 'flask'] }[pageKind] || ['indigo', 'bubble']
+      const [color, sprite] = { docs: ['teal', 'check'], examples: ['blue', 'star'], research: ['mint', 'flask'], playground: ['indigo', 'cursor'] }[pageKind] || ['indigo', 'bubble']
       intro.insertAdjacentHTML(
         'beforeend',
         `<div class="intro-art" data-pixels="${color}" aria-hidden="true"><i data-sprite="${sprite}"></i></div>`
@@ -325,7 +348,8 @@
     top.innerHTML = `
       <a class="logo" href="${rootFolder}index.html"><i data-sprite="logo"></i>Plain</a>
       <nav class="links" aria-label="Pages">
-        <a href="${examplesFolder}index.html"${current(isInFolder)}>Examples</a>
+        <a href="${examplesFolder}index.html"${current(isInFolder && !isPlayground)}>Examples</a>
+        <a href="${examplesFolder}playground.html"${current(isPlayground)}>Playground</a>
         <a href="${rootFolder}docs.html"${current(pageKind === 'docs')}>Docs</a>
         <a href="${rootFolder}research.html"${current(pageKind === 'research')}>Research</a>
       </nav>
@@ -341,6 +365,7 @@
           <small>Plain</small>
           <a href="${rootFolder}index.html">Start</a>
           <a href="${examplesFolder}index.html">Examples</a>
+          <a href="${examplesFolder}playground.html">Playground</a>
           <a href="${rootFolder}docs.html">Docs</a>
           <a href="${rootFolder}research.html">Research</a>
         </div>
@@ -562,8 +587,8 @@
 
   buildPage()
   decorate()
-  // Only the start page and the examples have code to run.
-  if (!isStartPage && !isExample) return
+  // Only the start page, the examples and the playground have code to run.
+  if (!isStartPage && !isExample && !isPlayground) return
 
   const result = document.querySelector('#result')
   const readBack = document.querySelector('#read-back')
@@ -581,9 +606,31 @@
   })
   const startAgain = document.querySelector('#start-again')
 
+  // A playground link holds the code after the "#". The browser does not send that part to a server.
+  const codeLink = () => {
+    const bytes = new TextEncoder().encode(JSON.stringify([plainEditor.code, htmlEditor.code]))
+    const text = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
+    return '#code=' + text.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  }
+
+  // Gives the two codes of a playground link, or nothing when the link is broken.
+  function codeIn(hash) {
+    try {
+      const text = atob(hash.slice('#code='.length).replace(/-/g, '+').replace(/_/g, '/'))
+      const codes = JSON.parse(new TextDecoder().decode(Uint8Array.from(text, (letter) => letter.charCodeAt(0))))
+      if (codes.length === 2 && codes.every((code) => typeof code === 'string')) return codes
+    } catch {}
+  }
+
+  const toPlayground = document.querySelector('#to-playground')
+  const note = document.querySelector('#toolbar-note')
+
   function run() {
     result.srcdoc = resultPage(htmlEditor.code, plainEditor.code, sendReadBack)
     startAgain.hidden = !plainEditor.isChanged && !htmlEditor.isChanged
+    // The address follows the code, so a reload keeps the work.
+    if (isPlayground) history.replaceState(null, '', codeLink())
+    if (toPlayground) toPlayground.href = 'playground.html' + codeLink()
   }
 
   let waiting
@@ -600,6 +647,51 @@
     htmlEditor.reset()
     run()
   })
+
+  function load(plain, html) {
+    plainEditor.load(plain)
+    htmlEditor.load(html)
+    run()
+  }
+
+  function loadFromLink() {
+    if (!location.hash.startsWith('#code=')) return
+    const codes = codeIn(location.hash)
+    if (codes) load(...codes)
+    else note.textContent = 'This link is broken.'
+  }
+
+  if (isPlayground) {
+    loadFromLink()
+    // Someone pastes another playground link in the same tab.
+    addEventListener('hashchange', loadFromLink)
+
+    document.querySelector('#copy-link').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(location.href)
+        note.textContent = 'Link copied.'
+      } catch {
+        // Some browsers do not let a page copy. The address bar holds the same link.
+        note.textContent = 'Copy the address of this page.'
+      }
+    })
+
+    const picker = document.querySelector('#example-picker')
+    picker.addEventListener('change', async () => {
+      const file = picker.value
+      picker.value = ''
+      const isSure = startAgain.hidden || confirm('This replaces your code. Continue?')
+      if (!isSure) return
+      if (file === 'empty') return load('', '')
+      try {
+        const page = new DOMParser().parseFromString(await (await fetch(`${file}.html`)).text(), 'text/html')
+        load(page.querySelector('#plain-code').textContent, page.querySelector('#html-code').textContent)
+        note.textContent = ''
+      } catch {
+        note.textContent = 'The example did not load.'
+      }
+    })
+  }
 
   run()
 })()

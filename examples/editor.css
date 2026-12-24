@@ -608,6 +608,54 @@ h1 {
 
 /* ---- Columns and cards of the examples ---- */
 
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  border-bottom: 1px solid var(--line);
+  font: 12px var(--pixel);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.toolbar > * {
+  display: flex;
+  white-space: nowrap;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 18px;
+}
+
+.toolbar label,
+.toolbar button,
+.toolbar a {
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-transform: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.toolbar button:hover,
+.toolbar a:hover {
+  background: var(--ink);
+  color: var(--night);
+}
+
+.toolbar select {
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--night);
+  color: var(--ink);
+  font: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -1795,6 +1843,17 @@ h1 {
 
   .top a {
     padding: 0 14px;
+  }
+
+  /* The links scroll sideways, so the logo and Download stay on the screen. */
+  .links {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .top a {
+    flex-shrink: 0;
   }
 
   .link-cell {

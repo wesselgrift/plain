@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Playground - Plain</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body data-page="playground">
+  <h1>Playground</h1>
+  <p>Write Plain and see it work. Start from an example, or copy a link to share what you made.</p>
+
+  <textarea id="plain-code">
+remember('count').startsAs(0)
+
+when('Click me').isClicked(increase('count'))
+
+show('You clicked ', the('count'), ' times.').in('message')
+</textarea>
+
+  <textarea id="html-code">
+<button>Click me</button>
+<p id="message"></p>
+</textarea>
+
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -1853,7 +1853,7 @@ h1 {
   border-top: 1px solid var(--line);
 }
 
-.paper {
+.study {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr) 220px;
   gap: 24px;
@@ -1863,28 +1863,28 @@ h1 {
   transition: background 0.15s;
 }
 
-.paper:last-child {
+.study:last-child {
   border-bottom: 0;
 }
 
-.paper:hover {
+.study:hover {
   background: var(--surface);
 }
 
-.paper small,
-.paper > span {
+.study small,
+.study > span {
   padding-top: 8px;
   font: 12px var(--pixel);
   text-transform: uppercase;
   color: var(--tone-2);
 }
 
-.paper > span {
+.study > span {
   color: var(--dim);
   text-align: right;
 }
 
-.paper h3 {
+.study h3 {
   margin: 0;
   font-size: clamp(22px, 2.2vw, 28px);
   font-weight: 500;
@@ -1892,7 +1892,7 @@ h1 {
   letter-spacing: -0.025em;
 }
 
-.paper p {
+.study p {
   max-width: 40em;
   margin: 10px 0 0;
   color: var(--muted);
@@ -1936,13 +1936,13 @@ h1 {
 }
 
 @media (max-width: 760px) {
-  .paper {
+  .study {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     padding: 22px 20px 26px;
   }
 
-  .paper > span {
+  .study > span {
     text-align: left;
   }
 
